@@ -17,22 +17,23 @@ local Ragdoll = {}
 
 export type Limit = { axis: Vector3, cone: number, twistMin: number, twistMax: number }
 
--- Rule-of-thumb limits: "loose but not broken".
+-- Loose on purpose (Willem, 2 Dec: "the character is a little stiff"):
+-- wide cones so limbs flop and fold, still short of breaking the body apart.
 local LIMITS: { [string]: Limit } = {
-	Neck = { axis = Vector3.yAxis, cone = 35, twistMin = -45, twistMax = 45 },
-	Waist = { axis = Vector3.yAxis, cone = 25, twistMin = -25, twistMax = 25 },
-	LeftShoulder = { axis = -Vector3.yAxis, cone = 85, twistMin = -60, twistMax = 60 },
-	RightShoulder = { axis = -Vector3.yAxis, cone = 85, twistMin = -60, twistMax = 60 },
-	LeftElbow = { axis = -Vector3.yAxis, cone = 70, twistMin = -10, twistMax = 10 },
-	RightElbow = { axis = -Vector3.yAxis, cone = 70, twistMin = -10, twistMax = 10 },
-	LeftWrist = { axis = -Vector3.yAxis, cone = 40, twistMin = -20, twistMax = 20 },
-	RightWrist = { axis = -Vector3.yAxis, cone = 40, twistMin = -20, twistMax = 20 },
-	LeftHip = { axis = -Vector3.yAxis, cone = 60, twistMin = -30, twistMax = 30 },
-	RightHip = { axis = -Vector3.yAxis, cone = 60, twistMin = -30, twistMax = 30 },
-	LeftKnee = { axis = -Vector3.yAxis, cone = 70, twistMin = -5, twistMax = 5 },
-	RightKnee = { axis = -Vector3.yAxis, cone = 70, twistMin = -5, twistMax = 5 },
-	LeftAnkle = { axis = -Vector3.yAxis, cone = 30, twistMin = -10, twistMax = 10 },
-	RightAnkle = { axis = -Vector3.yAxis, cone = 30, twistMin = -10, twistMax = 10 },
+	Neck = { axis = Vector3.yAxis, cone = 60, twistMin = -70, twistMax = 70 },
+	Waist = { axis = Vector3.yAxis, cone = 50, twistMin = -45, twistMax = 45 },
+	LeftShoulder = { axis = -Vector3.yAxis, cone = 140, twistMin = -90, twistMax = 90 },
+	RightShoulder = { axis = -Vector3.yAxis, cone = 140, twistMin = -90, twistMax = 90 },
+	LeftElbow = { axis = -Vector3.yAxis, cone = 135, twistMin = -15, twistMax = 15 },
+	RightElbow = { axis = -Vector3.yAxis, cone = 135, twistMin = -15, twistMax = 15 },
+	LeftWrist = { axis = -Vector3.yAxis, cone = 70, twistMin = -40, twistMax = 40 },
+	RightWrist = { axis = -Vector3.yAxis, cone = 70, twistMin = -40, twistMax = 40 },
+	LeftHip = { axis = -Vector3.yAxis, cone = 110, twistMin = -50, twistMax = 50 },
+	RightHip = { axis = -Vector3.yAxis, cone = 110, twistMin = -50, twistMax = 50 },
+	LeftKnee = { axis = -Vector3.yAxis, cone = 130, twistMin = -10, twistMax = 10 },
+	RightKnee = { axis = -Vector3.yAxis, cone = 130, twistMin = -10, twistMax = 10 },
+	LeftAnkle = { axis = -Vector3.yAxis, cone = 50, twistMin = -25, twistMax = 25 },
+	RightAnkle = { axis = -Vector3.yAxis, cone = 50, twistMin = -25, twistMax = 25 },
 }
 local DEFAULT: Limit = { axis = -Vector3.yAxis, cone = 45, twistMin = -20, twistMax = 20 } -- R6 / unknown joints
 

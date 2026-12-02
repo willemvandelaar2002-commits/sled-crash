@@ -177,7 +177,7 @@ local function buildField()
 				Position = Vector3.new(x + len / 2, -W.GroundThickness / 2, 0),
 				Material = material,
 				Color = color,
-				CustomPhysicalProperties = PhysicalProperties.new(0.9, friction, 0.1, 100, 1),
+				CustomPhysicalProperties = PhysicalProperties.new(0.9, friction, if friction < 0.4 then 0.15 else Config.GroundBounce, 100, 1),
 				Parent = groundModel,
 			})
 			x += len

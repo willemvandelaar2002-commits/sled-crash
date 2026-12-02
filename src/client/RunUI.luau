@@ -243,7 +243,7 @@ function RunUI.start()
 		ZIndex = 5,
 	}, 4)
 	Style.wobble(go, 2, 1.2)
-	bold(goHolder, {
+	local goHint = bold(goHolder, {
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.fromScale(0.5, 0),
 		Size = UDim2.fromOffset(300, 30),
@@ -291,7 +291,15 @@ function RunUI.start()
 		Text = "SPEED",
 		ZIndex = 5,
 	}, 2)
-	bold(speedBox, { Size = UDim2.new(1, 0, 0, 28), Text = steerHint(), TextColor3 = C(220, 236, 255) }, 2)
+	local speedHint = bold(speedBox, { Size = UDim2.new(1, 0, 0, 28), Text = steerHint(), TextColor3 = C(220, 236, 255) }, 2)
+	-- the steering hint is for new players only (first 3 runs)
+	local function refreshHints()
+		local newbie = ((player:GetAttribute("Runs") :: number?) or 0) < 3
+		goHint.Visible = newbie
+		speedHint.Visible = newbie
+	end
+	player:GetAttributeChangedSignal("Runs"):Connect(refreshHints)
+	refreshHints()
 
 	------------------------------------------------------------------ distance (flying)
 	local flight = make("Frame", {
@@ -338,10 +346,11 @@ function RunUI.start()
 		Text = "",
 		TextColor3 = C(200, 230, 255),
 	}, 2)
+	zoneLabel.Visible = false
 	local airLabel = bold(gui, {
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -60),
-		Size = UDim2.fromOffset(360, 48),
+		Size = UDim2.fromOffset(260, 36),
 		Text = "",
 		TextColor3 = C(150, 230, 255),
 		Visible = false,
@@ -399,7 +408,7 @@ function RunUI.start()
 	end
 	local _, rDistCoins = row(0, "Distance")
 	local rSmashL, rSmashCoins = row(36, "Smashes")
-	local rBonesL, rBonesCoins = row(72, "Bones broken")
+	local rBonesL, rBonesCoins = row(72, "Hall of Meat")
 	local rAirL, rAirCoins = row(108, "Air time")
 	local _, rPickCoins = row(144, "Slope coins")
 	make("Frame", { Position = UDim2.fromOffset(0, 184), Size = UDim2.new(1, 0, 0, 3), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.4, BorderSizePixel = 0, ZIndex = 5, Parent = rows })
@@ -471,9 +480,7 @@ function RunUI.start()
 				-- zone + what's next
 				local zi, zone = Config.zoneAt(d)
 				local nextZone = Config.Zones[zi + 1]
-				zoneLabel.Text = if nextZone
-					then string.format("%s   -   NEXT: %s in %d m", string.upper(zone.Name), string.upper(nextZone.Name), nextZone.From - d)
-					else string.upper(zone.Name)
+				local _ = nextZone
 				if zi ~= zoneIndex then
 					if zoneIndex > 0 then
 						RunUI.popText(string.upper(zone.Name) .. "!", C(150, 220, 255), 0.5, 0.3, 70)
@@ -489,7 +496,7 @@ function RunUI.start()
 					airSince = airSince or os.clock()
 					local t = os.clock() - (airSince :: number)
 					airLabel.Visible = t >= Config.Air.Min
-					airLabel.Text = string.format("AIR TIME %.1fs", t)
+					airLabel.Text = string.format("AIR %.1fs", t)
 				end
 				if runBest > 0 then
 					local f = math.clamp(d / runBest, 0, 1)
@@ -561,13 +568,9 @@ function RunUI.start()
 	end)
 
 	Net.event("AirTime").OnClientEvent:Connect(function(a: any)
-		RunUI.popText(string.format("AIR TIME %.1fs  +%d", a.seconds, a.coins), C(150, 230, 255), 0.5, 0.7, 50)
+		RunUI.popText(string.format("AIR +%d", a.coins), C(150, 230, 255), 0.5, 0.7, 44)
 	end)
 
-	Net.event("Bone").OnClientEvent:Connect(function(b: any)
-		RunUI.popText(string.format("CRACK! %s  +%d", string.upper(b.name), b.coins), C(255, 110, 110), 0.5 + (math.random() - 0.5) * 0.25, 0.5 + (math.random() - 0.5) * 0.1, 60, (math.random() - 0.5) * 14)
-		RunUI.play("Land", 0.6)
-	end)
 
 	------------------------------------------------------------------ smash pop-ups
 	local SMASH_COLORS = { Snowman = C(220, 240, 255), Present = C(255, 120, 170), Tree = C(120, 230, 110), GoldPresent = C(255, 215, 60) }
@@ -582,10 +585,8 @@ function RunUI.start()
 		local pop = bold(gui, {
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(x, y),
-			Size = UDim2.fromOffset(300, 64),
-			Text = if (h.zone or 1) > 1
-				then string.format("%s! +%d  x%.1f", SMASH_NAMES[h.kind] or h.kind, h.coins, h.zone)
-				else string.format("%s! +%d", SMASH_NAMES[h.kind] or h.kind, h.coins),
+			Size = UDim2.fromOffset(220, 52),
+			Text = if h.kind == "GoldPresent" then string.format("GOLD! +%d", h.coins) else ("+" .. h.coins),
 			TextColor3 = SMASH_COLORS[h.kind] or Color3.new(1, 1, 1),
 			Rotation = (math.random() - 0.5) * 16,
 			ZIndex = 10,
@@ -619,7 +620,7 @@ function RunUI.start()
 		rDistCoins.Text = "+" .. (r.distanceCoins or r.distance)
 		rSmashL.Text = string.format("Smashes  x%d", r.smashes)
 		rSmashCoins.Text = "+" .. (r.smashCoins or 0)
-		rBonesL.Text = string.format("Bones broken  x%d", if r.bones then #r.bones else 0)
+		rBonesL.Text = string.format("Hall of Meat  x%d", if r.bones then #r.bones else 0)
 		rBonesCoins.Text = "+" .. (r.boneCoins or 0)
 		rAirL.Text = string.format("Air time  %.1fs", r.airTime or 0)
 		rAirCoins.Text = "+" .. (r.airCoins or 0)

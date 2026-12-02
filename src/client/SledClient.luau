@@ -113,7 +113,13 @@ local function goLimp(character: Model, velocity: Vector3)
 	for _, d in character:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.CollisionGroup = Groups.Ragdolls
-			d.AssemblyLinearVelocity = velocity
+			-- each limb gets its own small push and spin, so the body flails instead
+			-- of flying as one stiff plank
+			local jitter = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5)
+			d.AssemblyLinearVelocity = velocity * (1 + (math.random() - 0.5) * 0.08) + jitter * 10
+			if d.Name ~= "HumanoidRootPart" then
+				d.AssemblyAngularVelocity = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * spin * 3
+			end
 		end
 	end
 	-- Glider: an upward force on every body part cancels part of gravity while flying.

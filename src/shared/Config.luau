@@ -99,39 +99,56 @@ Config.Bones = {
 	MaxPerImpact = 4,
 	Window = 0.1,
 	Cooldown = 0.3,
+	-- Region = the body part that has to hit the ground (the server checks which
+	-- part is lowest at the impact). Special bones are worth much more.
 	List = {
-		{ Name = "Skull", Coins = 40 },
-		{ Name = "Jaw", Coins = 20 },
-		{ Name = "Collarbone", Coins = 20 },
-		{ Name = "Left arm", Coins = 15 },
-		{ Name = "Right arm", Coins = 15 },
-		{ Name = "Left wrist", Coins = 10 },
-		{ Name = "Right wrist", Coins = 10 },
-		{ Name = "Ribs", Coins = 30 },
-		{ Name = "Spine", Coins = 40 },
-		{ Name = "Tailbone", Coins = 25 },
-		{ Name = "Pelvis", Coins = 30 },
-		{ Name = "Left femur", Coins = 25 },
-		{ Name = "Right femur", Coins = 25 },
-		{ Name = "Left knee", Coins = 15 },
-		{ Name = "Right knee", Coins = 15 },
-		{ Name = "Left ankle", Coins = 10 },
-		{ Name = "Right ankle", Coins = 10 },
-		{ Name = "Nose", Coins = 10 },
+		{ Name = "Skull", Region = "Head", Coins = 120, Special = true },
+		{ Name = "Jaw", Region = "Head", Coins = 50 },
+		{ Name = "Nose", Region = "Head", Coins = 30 },
+		{ Name = "Collarbone", Region = "Torso", Coins = 40 },
+		{ Name = "Ribs", Region = "Torso", Coins = 60 },
+		{ Name = "Spine", Region = "Torso", Coins = 100, Special = true },
+		{ Name = "Tailbone", Region = "Torso", Coins = 40 },
+		{ Name = "Pelvis", Region = "Torso", Coins = 80, Special = true },
+		{ Name = "Left arm", Region = "LeftArm", Coins = 30 },
+		{ Name = "Left wrist", Region = "LeftArm", Coins = 20 },
+		{ Name = "Right arm", Region = "RightArm", Coins = 30 },
+		{ Name = "Right wrist", Region = "RightArm", Coins = 20 },
+		{ Name = "Left femur", Region = "LeftLeg", Coins = 50 },
+		{ Name = "Left knee", Region = "LeftLeg", Coins = 30 },
+		{ Name = "Left ankle", Region = "LeftLeg", Coins = 20 },
+		{ Name = "Right femur", Region = "RightLeg", Coins = 50 },
+		{ Name = "Right knee", Region = "RightLeg", Coins = 30 },
+		{ Name = "Right ankle", Region = "RightLeg", Coins = 20 },
 	},
+	-- More bones in one impact: the impact's points x (1 + ComboBonus x (bones - 1)).
+	ComboBonus = 0.5,
+}
+
+-- Which region an R15 / R6 body part belongs to.
+Config.BoneRegions = {
+	Head = "Head",
+	UpperTorso = "Torso", LowerTorso = "Torso", Torso = "Torso",
+	LeftUpperArm = "LeftArm", LeftLowerArm = "LeftArm", LeftHand = "LeftArm", ["Left Arm"] = "LeftArm",
+	RightUpperArm = "RightArm", RightLowerArm = "RightArm", RightHand = "RightArm", ["Right Arm"] = "RightArm",
+	LeftUpperLeg = "LeftLeg", LeftLowerLeg = "LeftLeg", LeftFoot = "LeftLeg", ["Left Leg"] = "LeftLeg",
+	RightUpperLeg = "RightLeg", RightLowerLeg = "RightLeg", RightFoot = "RightLeg", ["Right Leg"] = "RightLeg",
 }
 
 -- Zones on the snowfield (From = studs past the lip). Friction < 1 = slippery.
+-- Grippy, slightly bouncy snow makes a landing body tumble instead of sliding
+-- like a plank (Config.GroundBounce); the ice zones stay slippery.
+Config.GroundBounce = 0.35
 Config.Zones = {
-	{ Name = "Snowfield", From = 0, Material = Enum.Material.Snow, Color = Color3.fromRGB(240, 246, 255), Friction = 0.6 },
+	{ Name = "Snowfield", From = 0, Material = Enum.Material.Snow, Color = Color3.fromRGB(240, 246, 255), Friction = 0.9 },
 	{ Name = "Frozen Lake", From = 400, Material = Enum.Material.Ice, Color = Color3.fromRGB(175, 220, 255), Friction = 0.15, Reward = 250, Trail = "Frost" },
-	{ Name = "Igloo Village", From = 800, Material = Enum.Material.Snow, Color = Color3.fromRGB(236, 242, 255), Friction = 0.6, Reward = 600, Trail = "Snow" },
+	{ Name = "Igloo Village", From = 800, Material = Enum.Material.Snow, Color = Color3.fromRGB(236, 242, 255), Friction = 0.9, Reward = 600, Trail = "Snow" },
 	{ Name = "Ice Canyon", From = 1300, Material = Enum.Material.Glacier, Color = Color3.fromRGB(200, 230, 255), Friction = 0.3, Reward = 1500, Trail = "Ice" },
-	{ Name = "Pine Forest", From = 1900, Material = Enum.Material.Snow, Color = Color3.fromRGB(232, 244, 240), Friction = 0.6, Reward = 3000, Trail = "Pine" },
-	{ Name = "Aurora Plains", From = 2600, Material = Enum.Material.Snow, Color = Color3.fromRGB(225, 235, 255), Friction = 0.5, Reward = 6000, Trail = "Aurora" },
+	{ Name = "Pine Forest", From = 1900, Material = Enum.Material.Snow, Color = Color3.fromRGB(232, 244, 240), Friction = 0.9, Reward = 3000, Trail = "Pine" },
+	{ Name = "Aurora Plains", From = 2600, Material = Enum.Material.Snow, Color = Color3.fromRGB(225, 235, 255), Friction = 0.8, Reward = 6000, Trail = "Aurora" },
 	{ Name = "Glacier Peaks", From = 3400, Material = Enum.Material.Glacier, Color = Color3.fromRGB(190, 225, 250), Friction = 0.3, Reward = 12000, Trail = "Glacier" },
-	{ Name = "Yeti Valley", From = 4300, Material = Enum.Material.Snow, Color = Color3.fromRGB(238, 240, 250), Friction = 0.6, Reward = 25000, Trail = "Yeti" },
-	{ Name = "North Pole", From = 5300, Material = Enum.Material.Snow, Color = Color3.fromRGB(250, 245, 245), Friction = 0.6, Reward = 50000, Trail = "Gold" },
+	{ Name = "Yeti Valley", From = 4300, Material = Enum.Material.Snow, Color = Color3.fromRGB(238, 240, 250), Friction = 0.9, Reward = 25000, Trail = "Yeti" },
+	{ Name = "North Pole", From = 5300, Material = Enum.Material.Snow, Color = Color3.fromRGB(250, 245, 245), Friction = 0.9, Reward = 50000, Trail = "Gold" },
 }
 
 -- Flight trails: the first one is free, every zone (after the first) unlocks one.

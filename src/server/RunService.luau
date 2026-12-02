@@ -279,23 +279,56 @@ local function segmentDistance(a: Vector3, b: Vector3, c: Vector3): number
 	return (a + ab * t - c).Magnitude
 end
 
--- Break `count` random bones not yet broken this run (pays at run end).
-local function breakBones(player: Player, run: Run, count: number)
-	for _ = 1, count do
-		local left = {}
-		for _, b in Config.Bones.List do
-			if not table.find(run.bones, b.Name) then
-				table.insert(left, b)
+-- Which body region is lowest right now (= what hit the ground).
+local function lowestRegion(character: Model): string?
+	local lowest, region = math.huge, nil
+	for _, d in character:GetChildren() do
+		if d:IsA("BasePart") and d.Name ~= "HumanoidRootPart" then
+			local r = Config.BoneRegions[d.Name]
+			if r and d.Position.Y < lowest then
+				lowest, region = d.Position.Y, r
 			end
 		end
-		if #left == 0 then
-			return
-		end
-		local b = left[math.random(1, #left)]
-		table.insert(run.bones, b.Name)
-		run.boneCoins += b.Coins
-		Net.event("Bone"):FireClient(player, { name = b.Name, coins = b.Coins })
 	end
+	return region
+end
+
+-- Break up to `count` bones not yet broken this run, preferring the region that
+-- hit the ground. One impact = one Bone event; several bones in one impact get
+-- the combo bonus. Pays at run end.
+local function breakBones(player: Player, run: Run, count: number, region: string?)
+	local broken = {}
+	for _ = 1, count do
+		local inRegion, anywhere = {}, {}
+		for _, b in Config.Bones.List do
+			if not table.find(run.bones, b.Name) then
+				table.insert(anywhere, b)
+				if b.Region == region then
+					table.insert(inRegion, b)
+				end
+			end
+		end
+		local pool = if #inRegion > 0 then inRegion else anywhere
+		if #pool == 0 then
+			break
+		end
+		local b = pool[math.random(1, #pool)]
+		table.insert(run.bones, b.Name)
+		table.insert(broken, b)
+	end
+	if #broken == 0 then
+		return
+	end
+	local combo = 1 + Config.Bones.ComboBonus * (#broken - 1)
+	local base = 0
+	local list = {}
+	for _, b in broken do
+		base += b.Coins
+		table.insert(list, { name = b.Name, region = b.Region, coins = b.Coins, special = b.Special == true })
+	end
+	local total = math.floor(base * combo)
+	run.boneCoins += total
+	Net.event("Bone"):FireClient(player, { bones = list, combo = combo, total = total })
 end
 
 local groundParams = RaycastParams.new()
@@ -333,7 +366,7 @@ local function airAndBones(player: Player, run: Run, pos: Vector3, now: number)
 				local near = hit or Workspace:Raycast(pos, Vector3.new(0, -8, 0), groundParams)
 				if near then
 					run.lastBone = now
-					breakBones(player, run, math.clamp(math.floor(change / B.PerBone), 1, B.MaxPerImpact))
+					breakBones(player, run, math.clamp(math.floor(change / B.PerBone), 1, B.MaxPerImpact), lowestRegion(run.character))
 				end
 			end
 		end
@@ -384,7 +417,7 @@ local function step(dt: number)
 				run.kinds[h.kind] = (run.kinds[h.kind] or 0) + 1
 				Net.event("Smashed"):FireClient(player, h)
 				if h.kind == "Tree" then
-					breakBones(player, run, 1) -- trees hurt
+					breakBones(player, run, 1, nil) -- trees hurt
 				end
 			end
 
