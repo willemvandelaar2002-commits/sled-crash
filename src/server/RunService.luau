@@ -457,7 +457,7 @@ local function step(dt: number)
 			-- Smashes: the body's path and the loose sled's path this frame.
 			collectCoins(player, run, pos, Course.FieldFirst, #Course.Coins)
 			-- Bounce pads: the client throws the body; the server just allows the extra flight.
-			local pad = Course.fieldPadAt(pos)
+			local pad = Course.fieldPadAt(pos, 6) or Course.fieldPadAt((pos + run.lastRoot) / 2, 6)
 			if pad and not run.padsUsed[pad] then
 				run.padsUsed[pad] = true
 				run.maxDistance += run.padAllowance

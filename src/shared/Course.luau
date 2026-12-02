@@ -69,14 +69,17 @@ do
 	end
 end
 
--- Is a point on a field pad (anywhere up to a few studs above it)?
-function Course.fieldPadAt(position: Vector3): number?
-	if position.Y > 9 then
+-- Is a point on a field pad (anywhere up to a few studs above it)? `slack` widens
+-- the check (the server sees positions in bursts, so it looks a little wider).
+function Course.fieldPadAt(position: Vector3, slack: number?): number?
+	local extra = slack or 0
+	if position.Y > 9 + extra then
 		return nil
 	end
+	local r = F.PadRadius + extra
 	for i, c in Course.FieldPads do
 		local dx, dz = position.X - c.X, position.Z - c.Z
-		if dx * dx + dz * dz <= F.PadRadius * F.PadRadius then
+		if dx * dx + dz * dz <= r * r then
 			return i
 		end
 	end
