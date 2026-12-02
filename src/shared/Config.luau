@@ -83,7 +83,18 @@ Config.Sounds = {
 	Record = 9067124098,
 	SmashSoft = 116062165012558, -- snowman
 	SmashWood = 9120828958, -- present, tree
-	Launch = 9116488438,
+	Launch = 140278004623742, -- boom at the lip
+	Land = 9116488438, -- thud on hard impacts
+}
+
+-- Game feel (client only).
+Config.Juice = {
+	BaseFov = 70,
+	SpeedFov = 22, -- extra FOV at top speed on the sled
+	LaunchFov = 105, -- FOV punch at the lip, eases back
+	ImpactSpeedDrop = 40, -- a speed drop this big in one frame near the ground = an impact
+	ImpactShake = 0.035, -- camera shake per stud/s of speed lost (radians, capped)
+	MaxShake = 0.09,
 }
 
 -- Upgrades. Price = floor(BasePrice x PriceGrowth ^ level).

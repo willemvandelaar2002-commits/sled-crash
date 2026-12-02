@@ -104,6 +104,27 @@ local function endRun(player: Player, run: Run)
 	end)
 end
 
+-- A white streak behind the flying body (server-side so everyone sees it;
+-- it goes away with the character on respawn).
+local function addTrail(root: BasePart)
+	local a0 = Instance.new("Attachment")
+	a0.Position = Vector3.new(0, 0.9, 0)
+	a0.Parent = root
+	local a1 = Instance.new("Attachment")
+	a1.Position = Vector3.new(0, -0.9, 0)
+	a1.Parent = root
+	local t = Instance.new("Trail")
+	t.Attachment0, t.Attachment1 = a0, a1
+	t.Lifetime = 0.5
+	t.MinLength = 0.2
+	t.FaceCamera = true
+	t.LightEmission = 0.3
+	t.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 200, 255))
+	t.Transparency = NumberSequence.new(0.35, 1)
+	t.WidthScale = NumberSequence.new(1, 0.2)
+	t.Parent = root
+end
+
 local function launch(player: Player, run: Run)
 	run.state = "Flying"
 	run.launchedAt = os.clock()
@@ -118,6 +139,7 @@ local function launch(player: Player, run: Run)
 	end
 	setGroup(run.character, Groups.Ragdolls)
 	Ragdoll.set(run.character, true)
+	addTrail(run.root)
 	run.character:SetAttribute("LaunchVelocity", launchVelocity)
 	run.character:SetAttribute("Ragdoll", true)
 end
