@@ -271,13 +271,13 @@ Config.Upgrades = {
 Config.UpgradeOrder = { "Sled", "Ramp", "Glide" }
 
 -- Sled types, bought once and equipped (shop). Speed / Launch multiply on top of upgrades.
-export type SledType = { Id: string, Name: string, Price: number, Speed: number, Launch: number, Style: string, Color: Color3, Trim: Color3 }
+export type SledType = { Id: string, Asset: string?, Name: string, Price: number, Speed: number, Launch: number, Style: string, Color: Color3, Trim: Color3 }
 Config.SledTypes = {
-	{ Id = "Wooden", Name = "Wooden Sled", Price = 0, Speed = 1.0, Launch = 1.0, Style = "Wood", Color = Color3.fromRGB(205, 60, 50), Trim = Color3.fromRGB(250, 230, 180) },
-	{ Id = "Racer", Name = "Racer", Price = 600, Speed = 1.08, Launch = 1.0, Style = "Racer", Color = Color3.fromRGB(240, 50, 60), Trim = Color3.fromRGB(250, 250, 255) },
-	{ Id = "Bobsled", Name = "Bobsled", Price = 3000, Speed = 1.15, Launch = 1.05, Style = "Bob", Color = Color3.fromRGB(40, 110, 230), Trim = Color3.fromRGB(255, 215, 60) },
-	{ Id = "Rocket", Name = "Rocket Sled", Price = 12000, Speed = 1.22, Launch = 1.1, Style = "Rocket", Color = Color3.fromRGB(70, 75, 90), Trim = Color3.fromRGB(255, 120, 30) },
-	{ Id = "Golden", Name = "Golden Sled", Price = 50000, Speed = 1.3, Launch = 1.15, Style = "Gold", Color = Color3.fromRGB(255, 200, 50), Trim = Color3.fromRGB(255, 245, 200) },
+	{ Id = "Wooden", Asset = "Classic_Sled", Name = "Wooden Sled", Price = 0, Speed = 1.0, Launch = 1.0, Style = "Wood", Color = Color3.fromRGB(205, 60, 50), Trim = Color3.fromRGB(250, 230, 180) },
+	{ Id = "Racer", Asset = "Racer_Sled", Name = "Racer", Price = 600, Speed = 1.08, Launch = 1.0, Style = "Racer", Color = Color3.fromRGB(240, 50, 60), Trim = Color3.fromRGB(250, 250, 255) },
+	{ Id = "Bobsled", Asset = "Bobsled", Name = "Bobsled", Price = 3000, Speed = 1.15, Launch = 1.05, Style = "Bob", Color = Color3.fromRGB(40, 110, 230), Trim = Color3.fromRGB(255, 215, 60) },
+	{ Id = "Rocket", Asset = "Rocket_Sled", Name = "Rocket Sled", Price = 12000, Speed = 1.22, Launch = 1.1, Style = "Rocket", Color = Color3.fromRGB(70, 75, 90), Trim = Color3.fromRGB(255, 120, 30) },
+	{ Id = "Golden", Asset = "Golden_Sled", Name = "Golden Sled", Price = 50000, Speed = 1.3, Launch = 1.15, Style = "Gold", Color = Color3.fromRGB(255, 200, 50), Trim = Color3.fromRGB(255, 245, 200) },
 } :: { SledType }
 
 function Config.sledType(id: string?): SledType

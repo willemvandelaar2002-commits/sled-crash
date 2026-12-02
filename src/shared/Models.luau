@@ -1,6 +1,8 @@
 --!strict
--- Part-built models in a toy look (no uploaded meshes): sled, snowman,
--- present, Christmas tree, pine trees, start arch, gate flags.
+-- Models. The imported mesh models (Willem's asset pack, Dec 2026) live in
+-- ReplicatedStorage.Assets (saved in the place, not in Rojo); every builder
+-- uses its mesh when it's there and falls back to a part-built version when
+-- it isn't, so a missing asset never breaks the game.
 -- Everything faces -X (towards the runner coming down the hill).
 
 local Models = {}
@@ -39,6 +41,37 @@ function Models.part(parent: Instance, shape: Enum.PartType | string, size: Vect
 end
 local part = Models.part
 
+-- A fresh copy of an imported model from ReplicatedStorage.Assets, or nil.
+function Models.asset(name: string?): Model?
+	if not name then
+		return nil
+	end
+	local folder = game:GetService("ReplicatedStorage"):FindFirstChild("Assets")
+	local src = folder and folder:FindFirstChild(name)
+	if src and src:IsA("Model") then
+		return src:Clone()
+	end
+	return nil
+end
+
+-- Set the same properties on every part of a model.
+local function eachPart(m: Instance, props: PartProps)
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") then
+			for k, v in props do
+				(d :: any)[k] = v
+			end
+		end
+	end
+end
+
+-- Scale a model by `k` relative to its current size.
+local function scaleBy(m: Model, k: number)
+	if math.abs(k - 1) > 1e-3 then
+		m:ScaleTo(m:GetScale() * k)
+	end
+end
+
 -- Vertical cylinder (Roblox cylinders run along X).
 local function cylinder(parent: Instance, height: number, diameter: number, center: Vector3, color: Color3, props: PartProps?): BasePart
 	return part(parent, Enum.PartType.Cylinder, Vector3.new(height, diameter, diameter), CFrame.new(center) * CFrame.Angles(0, 0, math.pi / 2), color, props)
@@ -57,7 +90,56 @@ end
 -- Dresses the (invisible) physics base as one of the sled types (Config.SledTypes):
 -- shared runners + struts, then a body per Style. All massless, non-colliding,
 -- welded to the base. `look` = { Style, Color, Trim }.
+local function sledEffects(base: BasePart, style: string)
+	local C3 = C
+	if style == "Rocket" then
+		local att = Instance.new("Attachment")
+		att.Position = Vector3.new(-base.Size.X / 2 - 0.8, 0.75, 0)
+		att.Parent = base
+		local fire = Instance.new("ParticleEmitter")
+		fire.Texture = "rbxasset://textures/particles/fire_main.dds"
+		fire.Color = ColorSequence.new(C3(255, 200, 80), C3(255, 80, 30))
+		fire.Size = NumberSequence.new(0.8, 0.1)
+		fire.Lifetime = NumberRange.new(0.15, 0.3)
+		fire.Speed = NumberRange.new(6, 10)
+		fire.EmissionDirection = Enum.NormalId.Left
+		fire.Rate = 60
+		fire.LightEmission = 1
+		fire.Parent = att
+	elseif style == "Gold" then
+		local att = Instance.new("Attachment")
+		att.Parent = base
+		local sparkle = Instance.new("ParticleEmitter")
+		sparkle.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		sparkle.Color = ColorSequence.new(C3(255, 230, 120))
+		sparkle.Size = NumberSequence.new(0.4, 0)
+		sparkle.Lifetime = NumberRange.new(0.5, 1)
+		sparkle.Speed = NumberRange.new(1, 3)
+		sparkle.SpreadAngle = Vector2.new(180, 180)
+		sparkle.Rate = 20
+		sparkle.LightEmission = 1
+		sparkle.Parent = att
+	end
+end
+
 function Models.dressSled(base: BasePart, look: { [string]: any })
+	-- imported mesh: bottom-centre pivot, front -Z; the sled runs along +X
+	local mesh = Models.asset(look.Asset)
+	if mesh then
+		eachPart(mesh, { Anchored = base.Anchored, Massless = true, CanCollide = false, CanQuery = false, CanTouch = false, CollisionGroup = base.CollisionGroup })
+		mesh:PivotTo(base.CFrame * CFrame.new(0, -base.Size.Y / 2, 0) * CFrame.Angles(0, -math.pi / 2, 0))
+		for _, d in mesh:GetDescendants() do
+			if d:IsA("BasePart") then
+				local w = Instance.new("WeldConstraint")
+				w.Part0 = base
+				w.Part1 = d
+				w.Parent = d
+			end
+		end
+		mesh.Parent = base
+		sledEffects(base, look.Style or "")
+		return
+	end
 	local s = base.Size
 	local cf = base.CFrame
 	local function add(shape: Enum.PartType | string, size: Vector3, offset: CFrame, c: Color3, material: Enum.Material?, extra: PartProps?): BasePart
@@ -164,7 +246,7 @@ end
 
 ------------------------------------------------------------------ breakables
 
-function Models.snowman(m: Model, base: Vector3)
+local function snowmanParts(m: Model, base: Vector3)
 	local white = C(250, 252, 255)
 	local snow = { Material = Enum.Material.Snow }
 	part(m, Enum.PartType.Ball, Vector3.one * 5, CFrame.new(base + Vector3.new(0, 2.5, 0)), white, snow)
@@ -195,7 +277,7 @@ function Models.snowman(m: Model, base: Vector3)
 end
 
 local PRESENT_COLORS = { C(230, 50, 60), C(65, 140, 255), C(60, 190, 95), C(170, 80, 230), C(255, 150, 40) }
-function Models.present(m: Model, base: Vector3, rng: Random)
+local function presentParts(m: Model, base: Vector3, rng: Random)
 	local size = rng:NextNumber(3.6, 4.8)
 	local box = PRESENT_COLORS[rng:NextInteger(1, #PRESENT_COLORS)]
 	local ribbon = if rng:NextNumber() < 0.5 then C(255, 215, 60) else C(250, 250, 255)
@@ -211,7 +293,7 @@ function Models.present(m: Model, base: Vector3, rng: Random)
 end
 
 -- Rare gold present far out: shiny, glowing ribbon, sparkles.
-function Models.goldPresent(m: Model, base: Vector3, rng: Random)
+local function goldPresentParts(m: Model, base: Vector3, rng: Random)
 	local size = 4.6
 	local c = CFrame.new(base + Vector3.new(0, size / 2, 0)) * CFrame.Angles(0, math.rad(rng:NextNumber(0, 90)), 0)
 	local box = part(m, Enum.PartType.Block, Vector3.one * size, c, C(255, 200, 50), { Material = Enum.Material.Foil })
@@ -241,7 +323,7 @@ function Models.goldPresent(m: Model, base: Vector3, rng: Random)
 end
 
 local ORNAMENTS = { C(255, 60, 60), C(255, 215, 60), C(80, 160, 255), C(255, 120, 220) }
-function Models.christmasTree(m: Model, base: Vector3, rng: Random)
+local function christmasTreeParts(m: Model, base: Vector3, rng: Random)
 	local green = C(30, 125, 70)
 	cylinder(m, 2, 1.3, base + Vector3.new(0, 1, 0), C(110, 70, 40), { Material = Enum.Material.Wood })
 	local tiers = { { y = 1.6, w = 7.2, h = 3.8 }, { y = 4.1, w = 5.6, h = 3.3 }, { y = 6.3, w = 4, h = 2.8 } }
@@ -263,7 +345,7 @@ end
 
 ------------------------------------------------------------------ scenery
 
-function Models.pine(parent: Instance, base: Vector3, scale: number, rng: Random): Model
+local function pineParts(parent: Instance, base: Vector3, scale: number, rng: Random): Model
 	local m = Instance.new("Model")
 	m.Name = "Pine"
 	local green = C(34, 110, 70):Lerp(C(50, 140, 85), rng:NextNumber())
@@ -290,7 +372,7 @@ function Models.flag(parent: Instance, base: Vector3, color: Color3)
 end
 
 -- Igloo: a half-buried snow dome with an entrance tunnel facing `facing`.
-function Models.igloo(parent: Instance, base: Vector3, size: number, facing: Vector3)
+local function iglooParts(parent: Instance, base: Vector3, size: number, facing: Vector3)
 	local m = Instance.new("Model")
 	m.Name = "Igloo"
 	local snow = { Material = Enum.Material.Snow, CanCollide = true }
@@ -310,7 +392,7 @@ function Models.igloo(parent: Instance, base: Vector3, size: number, facing: Vec
 end
 
 -- A snow-capped boulder made of a few rotated blocks.
-function Models.rock(parent: Instance, base: Vector3, size: number, rng: Random)
+local function rockParts(parent: Instance, base: Vector3, size: number, rng: Random)
 	local m = Instance.new("Model")
 	m.Name = "Rock"
 	local grey = C(120, 130, 145):Lerp(C(150, 160, 175), rng:NextNumber())
@@ -340,7 +422,7 @@ function Models.iceCrystals(parent: Instance, base: Vector3, size: number, rng: 
 end
 
 -- Big ice arch over the run (a ring of blocks).
-function Models.iceArch(parent: Instance, center: Vector3, radius: number)
+local function iceArchParts(parent: Instance, center: Vector3, radius: number)
 	local m = Instance.new("Model")
 	m.Name = "IceArch"
 	local n = 14
@@ -386,6 +468,112 @@ function Models.startArch(parent: Instance, center: Vector3, width: number, titl
 		label.Parent = gui
 	end
 	m.Parent = parent
+end
+
+------------------------------------------------------------------ mesh-or-parts builders
+
+function Models.snowman(m: Model, base: Vector3)
+	local mesh = Models.asset("Snowman")
+	if not mesh then
+		return snowmanParts(m, base)
+	end
+	mesh:PivotTo(CFrame.new(base) * CFrame.Angles(0, math.pi / 2, 0)) -- face -X, towards the runner
+	mesh.Parent = m
+end
+
+function Models.present(m: Model, base: Vector3, rng: Random)
+	local mesh = Models.asset("Present_Red")
+	if not mesh then
+		return presentParts(m, base, rng)
+	end
+	mesh:PivotTo(CFrame.new(base) * CFrame.Angles(0, math.rad(rng:NextNumber(0, 90)), 0))
+	mesh.Parent = m
+end
+
+function Models.goldPresent(m: Model, base: Vector3, rng: Random)
+	local mesh = Models.asset("Present_Gold")
+	if not mesh then
+		return goldPresentParts(m, base, rng)
+	end
+	mesh:PivotTo(CFrame.new(base) * CFrame.Angles(0, math.rad(rng:NextNumber(0, 90)), 0))
+	mesh.Parent = m
+	local box = mesh:FindFirstChild("Box", true) or mesh:FindFirstChildWhichIsA("BasePart", true)
+	if box then
+		local att = Instance.new("Attachment")
+		att.Parent = box
+		local sparkle = Instance.new("ParticleEmitter")
+		sparkle.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		sparkle.Color = ColorSequence.new(C(255, 235, 140))
+		sparkle.Size = NumberSequence.new(0.7, 0)
+		sparkle.Lifetime = NumberRange.new(0.8, 1.4)
+		sparkle.Speed = NumberRange.new(2, 4)
+		sparkle.SpreadAngle = Vector2.new(180, 180)
+		sparkle.Rate = 12
+		sparkle.LightEmission = 1
+		sparkle.Parent = att
+		local light = Instance.new("PointLight")
+		light.Color = C(255, 220, 120)
+		light.Range = 14
+		light.Brightness = 1.5
+		light.Parent = box
+	end
+end
+
+function Models.christmasTree(m: Model, base: Vector3, rng: Random)
+	local mesh = Models.asset("Christmas_Tree")
+	if not mesh then
+		return christmasTreeParts(m, base, rng)
+	end
+	mesh:PivotTo(CFrame.new(base) * CFrame.Angles(0, math.rad(rng:NextNumber(0, 360)), 0))
+	mesh.Parent = m
+end
+
+function Models.pine(parent: Instance, base: Vector3, scale: number, rng: Random): Model
+	local mesh = Models.asset(if rng:NextNumber() < 0.5 then "Pine_Slim" else "Pine_Wide")
+	if not mesh then
+		return pineParts(parent, base, scale, rng)
+	end
+	scaleBy(mesh, scale * 0.85) -- the part-built pine was ~13 studs at scale 1, the mesh is 15
+	eachPart(mesh, { CanQuery = false })
+	mesh.Name = "Pine"
+	mesh:PivotTo(CFrame.new(base) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0))
+	mesh.Parent = parent
+	return mesh
+end
+
+function Models.rock(parent: Instance, base: Vector3, size: number, rng: Random)
+	local names = { "Boulder_A", "Boulder_B", "Boulder_C" }
+	local mesh = Models.asset(names[rng:NextInteger(1, 3)])
+	if not mesh then
+		return rockParts(parent, base, size, rng)
+	end
+	scaleBy(mesh, size / 5)
+	eachPart(mesh, { CanCollide = true })
+	mesh.Name = "Rock"
+	mesh:PivotTo(CFrame.new(base - Vector3.new(0, size * 0.08, 0)) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0))
+	mesh.Parent = parent
+end
+
+function Models.igloo(parent: Instance, base: Vector3, size: number, facing: Vector3)
+	local mesh = Models.asset("Igloo")
+	if not mesh then
+		return iglooParts(parent, base, size, facing)
+	end
+	scaleBy(mesh, size / 18)
+	eachPart(mesh, { CanCollide = true })
+	local f = Vector3.new(facing.X, 0, facing.Z)
+	mesh:PivotTo(CFrame.lookAt(base, base + (if f.Magnitude > 0 then f.Unit else Vector3.xAxis))) -- door (front, -Z) faces `facing`
+	mesh.Parent = parent
+end
+
+function Models.iceArch(parent: Instance, center: Vector3, radius: number)
+	local mesh = Models.asset("Ice_Arch")
+	if not mesh then
+		return iceArchParts(parent, center, radius)
+	end
+	scaleBy(mesh, radius * 2 / 100) -- the mesh spans 100 studs
+	mesh:PivotTo(CFrame.new(center) * CFrame.Angles(0, math.pi / 2, 0)) -- span across the run (Z)
+	mesh.Parent = parent
 end
 
 return Models
