@@ -221,21 +221,21 @@ function GoalsUI.start()
 	local card = Instance.new("Frame")
 	card.Name = "Discovery"
 	card.AnchorPoint = Vector2.new(0.5, 0.5)
-	card.Position = UDim2.fromScale(0.5, 0.32)
-	card.Size = UDim2.fromOffset(520, 220)
+	card.Position = UDim2.fromScale(0.5, 0.66) -- below the body, clear of the distance counter
+	card.Size = UDim2.fromOffset(460, 210)
 	card.Visible = false
 	card.ZIndex = 20
 	card.Parent = gui
 	Style.panel(card, C(255, 190, 40), C(220, 110, 20))
 	Style.sunburst(card, { center = UDim2.fromScale(0.5, 0.45), count = 16, alpha = 0.6, spin = 20, gate = card, zIndex = 20 })
-	local cTop = bold(card, { Position = UDim2.fromOffset(20, 12), Size = UDim2.new(1, -40, 0, 40), Text = "NEW ZONE DISCOVERED!", ZIndex = 22 }, 3)
+	local cTop = bold(card, { Position = UDim2.fromOffset(20, 10), Size = UDim2.new(1, -40, 0, 38), Text = "NEW ZONE DISCOVERED!", ZIndex = 22 }, 3)
 	local face = cTop:FindFirstChild("Face") :: TextLabel?
 	if face then
 		Style.rainbow(face, 0.6)
 	end
-	local cName = bold(card, { Position = UDim2.fromOffset(20, 56), Size = UDim2.new(1, -40, 0, 70), Text = "", ZIndex = 22 }, 5)
-	local cCoins = bold(card, { Position = UDim2.fromOffset(20, 132), Size = UDim2.new(1, -40, 0, 36), Text = "", TextColor3 = C(255, 240, 120), ZIndex = 22 }, 3)
-	local cTrail = bold(card, { Position = UDim2.fromOffset(20, 172), Size = UDim2.new(1, -40, 0, 30), Text = "", TextColor3 = C(200, 255, 220), ZIndex = 22 }, 2)
+	local cName = bold(card, { Position = UDim2.fromOffset(20, 52), Size = UDim2.new(1, -40, 0, 64), Text = "", ZIndex = 22 }, 5)
+	local cCoins = bold(card, { Position = UDim2.fromOffset(20, 122), Size = UDim2.new(1, -40, 0, 34), Text = "", TextColor3 = C(255, 240, 120), ZIndex = 22 }, 3)
+	local cTrail = bold(card, { Position = UDim2.fromOffset(20, 162), Size = UDim2.new(1, -40, 0, 30), Text = "", TextColor3 = C(200, 255, 220), ZIndex = 22 }, 2)
 	local queue: { any } = {}
 	local showing = false
 	local function showNext()
