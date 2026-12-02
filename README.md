@@ -32,6 +32,8 @@ the 1500-stud snowfield → distance + smashes → coins → upgrade Sled / Ramp
 | `src/server/Kit/DataService.luau` | saving (from Crush It's kit): session lock, retries, autosave, BindToClose |
 | `src/shared/Models.luau` | part-built sleds (5 styles), snowman, presents, gold present, Christmas tree, pines, arch, flags |
 | `src/client/SledShop.luau` | SLEDS button + shop window with 3D previews |
+| `src/server/Quests.luau`, `src/client/QuestUI.luau` | daily quests (3 per UTC day), QUESTS button + window |
+| `src/server/Leaderboard.luau` | global longest-flight board (OrderedDataStore `BestDistance_v1`) by the spawn |
 | `src/shared/Kit/Style.luau` | Crush It's UI kit (panels, buttons, bold text) |
 | `src/client/Juice.luau` | FOV, speed lines, launch punch, impact shake, smash bursts |
 | `src/client/Ambience.luau` | snowfall |
@@ -54,6 +56,15 @@ change run there.
   Golden Sled; each multiplies speed and launch (`Config.SledTypes`).
 - Smash coins grow with distance: x1.5 per 250 m past the lip; 8 gold presents
   (150 coins) sit past 800 m.
+
+## Daily quests and leaderboard
+
+- 3 quests per UTC day from `Config.Quests.Pool`, seeded by day + UserId, saved
+  in the profile. Progress from finished runs; CLAIM pays coins (reward grows
+  with your best distance). The "Fly X m in one run" goal sits just above your best.
+- Leaderboard: best distances in an OrderedDataStore, only ever raised, written
+  at most once a minute per player (and on leave); top 10 refreshed every
+  minute. Studio shows a test board from this server's players.
 
 ## Saving
 

@@ -107,6 +107,21 @@ Config.Juice = {
 	MaxShake = 0.09,
 }
 
+-- Daily quests: PerDay quests from the pool, new set every UTC day.
+-- Reward grows with your best distance (late-game quests stay worth doing).
+Config.Quests = {
+	PerDay = 3,
+	RewardPerBest = 1 / 800, -- reward x (1 + best / 800)
+	Pool = {
+		{ Id = "Runs", Text = "Do %d runs", Goals = { 5, 10 }, Reward = 150 },
+		{ Id = "Flight", Text = "Fly %d m in one run", Goals = { 300, 500, 800, 1200, 1800, 2400 }, Reward = 250 },
+		{ Id = "Total", Text = "Fly %d m in total", Goals = { 2000, 4000 }, Reward = 250 },
+		{ Id = "Smash", Text = "Smash %d things", Goals = { 10, 20 }, Reward = 200 },
+		{ Id = "Presents", Text = "Smash %d presents", Goals = { 5, 10 }, Reward = 200 },
+		{ Id = "Gold", Text = "Smash %d gold present", Goals = { 1 }, Reward = 400, MinBest = 600 },
+	},
+}
+
 -- Upgrades. Price = floor(BasePrice x PriceGrowth ^ level).
 Config.PriceGrowth = 1.6
 Config.Upgrades = {
