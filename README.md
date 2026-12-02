@@ -56,14 +56,19 @@ change run there.
 - Flight: air-time coins (server raycasts under the body), bone breaks on hard
   impacts (server measures velocity from position windows; 1-4 bones per hit,
   trees break one), smashes.
-- Field zones (`Config.Zones`): Snowfield, Frozen Lake (ice, very low friction:
-  you slide far), Igloo Village, Ice Canyon. HUD shows the zone and "NEXT".
+- Field (8000 m, `Config.Zones`): Snowfield, Frozen Lake (slippery ice),
+  Igloo Village, Ice Canyon, Pine Forest, Aurora Plains, Glacier Peaks,
+  Yeti Valley, North Pole. HUD shows the zone and "NEXT". Invisible walls at
+  the edges and the end; the ground is 40 studs thick and lives in a
+  Persistent model (`Map.Ground`) so fast bodies never outrun streaming.
+- Balance: upgrade levels act through a square root (`Config.effective`), so
+  distance grows ~linearly: level 0 ~250 m, mid-game ~1.6 km, maxed ~5.8 km.
 - SLIDING NOW (top left) lists everyone on a run with their live distance.
 
 ## Progression
 
 - Upgrades (coins, x1.6 price per level): Faster Sled (+8% speed), Bigger Ramp
-  (+10% launch), Glider (-3% gravity in flight per level, max 15).
+  (+10% launch), Glider (-3% gravity in flight per level, max 10).
 - Sleds (bought once, equip any owned): Wooden, Racer, Bobsled, Rocket Sled,
   Golden Sled; each multiplies speed and launch (`Config.SledTypes`).
 - Smash coins grow with distance: x1.5 per 250 m past the lip; 8 gold presents

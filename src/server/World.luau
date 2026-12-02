@@ -24,6 +24,7 @@ local THICK = 4
 local World = {}
 
 local map: Folder
+local groundModel: Model -- always streamed to every client (see buildField)
 
 local function part(props: { [string]: any }): Part
 	local p = Instance.new("Part")
@@ -41,7 +42,7 @@ end
 local function surfaceAt(x: number, z: number): Vector3
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = { Workspace.Terrain, map:FindFirstChild("Snowfield") or map }
+	params.FilterDescendantsInstances = { Workspace.Terrain, groundModel or map }
 	local hit = Workspace:Raycast(Vector3.new(x, 600, z), Vector3.new(0, -700, 0), params)
 	return Vector3.new(x, if hit then hit.Position.Y else 0, z)
 end
@@ -159,17 +160,25 @@ end
 local function buildField()
 	-- Ground under everything, top at Y = 0: plain snow up to the lip, then one
 	-- part per zone (own material, colour and friction; parts max 2048 studs).
+	-- StreamingEnabled only sends parts near your character; a body flying at 700+
+	-- studs/s would outrun it and fall through ground that hasn't loaded yet.
+	-- So the whole floor + walls live in one Persistent model.
+	groundModel = Instance.new("Model")
+	groundModel.Name = "Ground"
+	groundModel.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	groundModel.Parent = map
 	local function ground(name: string, x0: number, x1: number, material: Enum.Material, color: Color3, friction: number)
 		local x = x0
 		while x < x1 do
 			local len = math.min(1000, x1 - x)
 			part({
 				Name = name,
-				Size = Vector3.new(len, THICK, W.FieldWidth),
-				Position = Vector3.new(x + len / 2, -THICK / 2, 0),
+				Size = Vector3.new(len, W.GroundThickness, W.FieldWidth),
+				Position = Vector3.new(x + len / 2, -W.GroundThickness / 2, 0),
 				Material = material,
 				Color = color,
 				CustomPhysicalProperties = PhysicalProperties.new(0.9, friction, 0.1, 100, 1),
+				Parent = groundModel,
 			})
 			x += len
 		end
@@ -182,11 +191,26 @@ local function buildField()
 		ground("Zone_" .. z.Name, x0, x1, z.Material, z.Color, z.Friction)
 	end
 
-	-- Distance lines + signs every SignEvery studs past the lip.
+	-- Invisible walls along both edges and at the end: nobody flies off the world.
+	local wallH = 400
+	local function wall(name: string, size: Vector3, pos: Vector3)
+		part({ Name = name, Size = size, Position = pos, Transparency = 1, CanQuery = false, CanTouch = false, Parent = groundModel })
+	end
+	local x = Track.Lip.X - 60
+	while x < Track.FieldEndX do
+		local len = math.min(1000, Track.FieldEndX - x)
+		for _, sgn in { -1, 1 } do
+			wall("EdgeWall", Vector3.new(len, wallH, 4), Vector3.new(x + len / 2, wallH / 2 - 10, sgn * (W.FieldWidth / 2 + 2)))
+		end
+		x += len
+	end
+	wall("EndWall", Vector3.new(4, wallH, W.FieldWidth + 8), Vector3.new(Track.FieldEndX + 2, wallH / 2 - 10, 0))
+
+	-- Distance lines + signs: every 50 m up to 1000, every 100 m up to 5000, then every 250 m.
 	local d = W.SignEvery
 	while d <= W.FieldLength do
 		local px = Track.Lip.X + d
-		local big = d % 250 == 0
+		local big = if d < 1000 then d % 250 == 0 else d % 1000 == 0
 		part({
 			Name = "Line" .. d,
 			Size = Vector3.new(big and 1.5 or 0.8, 0.1, W.FieldWidth * 0.6),
@@ -237,7 +261,7 @@ local function buildField()
 			stroke.Parent = label
 			label.Parent = gui
 		end
-		d += W.SignEvery
+		d += if d < 1000 then W.SignEvery elseif d < 5000 then 100 else 250
 	end
 end
 
@@ -300,7 +324,7 @@ local function decorate()
 		end
 	end
 	plant(-W.PlatformLength - 30, Track.Lip.X, W.SlopeWidth / 2 + 12, W.FieldWidth / 2 - 10, 60, 1.1, 2)
-	plant(Track.Lip.X + 20, Track.FieldEndX - 20, W.FieldWidth * 0.3 + 18, W.FieldWidth / 2 - 8, 80, 0.9, 1.6)
+	plant(Track.Lip.X + 20, Track.FieldEndX - 20, W.FieldWidth * 0.3 + 18, W.FieldWidth / 2 - 8, 110, 0.9, 1.6)
 end
 
 -- Boost pads on the slope (Course.Pads): yellow pad with two chevrons pointing downhill.
@@ -383,8 +407,77 @@ local function buildZones()
 	for ax = a + 150, b - 100, 300 do
 		Models.iceArch(zones, Vector3.new(ax, 0, 0), 55)
 	end
-	-- rocks scattered along the whole field edge
+	local C = Color3.fromRGB
+	-- Pine Forest: dense pines close to the run
+	a, b = zoneRange("Pine Forest")
+	for _ = 1, 70 do
+		Models.pine(zones, Vector3.new(rng:NextNumber(a, b), 0, side() * rng:NextNumber(58, 150)), rng:NextNumber(1, 1.8), rng)
+	end
+	-- Aurora Plains: glowing green / purple bands high in the sky, crystals on the ground
+	a, b = zoneRange("Aurora Plains")
+	for i = 0, 7 do
+		local cx = a + (b - a) * (i + 0.5) / 8
+		local color = if i % 2 == 0 then C(90, 255, 170) else C(180, 110, 255)
+		for k = -6, 6 do
+			local z = k * 30
+			local y = 260 + math.sin(k * 0.7 + i) * 30
+			part({ Name = "Aurora", Size = Vector3.new(6, 70, 32), Position = Vector3.new(cx + math.sin(k * 0.5 + i) * 40, y, z), Material = Enum.Material.Neon, Color = color, Transparency = 0.7, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false, Parent = zones })
+		end
+	end
+	for _ = 1, 30 do
+		Models.iceCrystals(zones, Vector3.new(rng:NextNumber(a, b), 0, side() * rng:NextNumber(60, 170)), rng:NextNumber(4, 8), rng)
+	end
+	-- Glacier Peaks: huge glacier walls and big crystals
+	a, b = zoneRange("Glacier Peaks")
+	x = a
+	while x < b do
+		for _, sgn in { -1, 1 } do
+			local h = rng:NextNumber(70, 150)
+			local w = rng:NextNumber(40, 70)
+			part({
+				Name = "GlacierWall",
+				Size = Vector3.new(rng:NextNumber(60, 100), h, w),
+				CFrame = CFrame.new(x, h / 2 - 2, sgn * (110 + w / 2)) * CFrame.Angles(0, rng:NextNumber(-0.3, 0.3), rng:NextNumber(-0.08, 0.08)),
+				Material = Enum.Material.Glacier,
+				Color = C(160, 205, 240):Lerp(C(215, 238, 255), rng:NextNumber()),
+				Parent = zones,
+			})
+		end
+		x += 80
+	end
+	for _ = 1, 25 do
+		Models.iceCrystals(zones, Vector3.new(rng:NextNumber(a, b), 0, side() * rng:NextNumber(60, 100)), rng:NextNumber(8, 14), rng)
+	end
+	-- Yeti Valley: giant boulders and a few igloos
+	a, b = zoneRange("Yeti Valley")
 	for _ = 1, 40 do
+		Models.rock(zones, Vector3.new(rng:NextNumber(a, b), 0, side() * rng:NextNumber(60, 180)), rng:NextNumber(12, 26), rng)
+	end
+	for _ = 1, 10 do
+		local sgn = side()
+		Models.igloo(zones, Vector3.new(rng:NextNumber(a, b), 0, sgn * rng:NextNumber(70, 140)), rng:NextNumber(16, 24), Vector3.new(0, 0, -sgn))
+	end
+	-- North Pole: candy-cane poles along the run and the big striped pole near the end
+	a, b = zoneRange("North Pole")
+	local function stripedPole(base: Vector3, height: number, radius: number)
+		local n = math.floor(height / (radius * 1.5))
+		for i = 0, n - 1 do
+			local seg = height / n
+			Models.part(zones, Enum.PartType.Cylinder, Vector3.new(seg, radius * 2, radius * 2), CFrame.new(base + Vector3.new(0, (i + 0.5) * seg, 0)) * CFrame.Angles(0, 0, math.pi / 2), if i % 2 == 0 then C(230, 40, 50) else C(250, 250, 255), { CanCollide = false })
+		end
+		Models.part(zones, Enum.PartType.Ball, Vector3.one * radius * 3, CFrame.new(base + Vector3.new(0, height + radius, 0)), C(255, 210, 60), { Material = Enum.Material.Neon })
+	end
+	x = a + 50
+	while x < b do
+		for _, sgn in { -1, 1 } do
+			stripedPole(Vector3.new(x, 0, sgn * 70), 14, 0.8)
+		end
+		x += 120
+	end
+	stripedPole(Vector3.new(b - 600, 0, -110), 80, 4)
+
+	-- rocks scattered along the whole field edge
+	for _ = 1, 70 do
 		Models.rock(zones, surfaceAt(rng:NextNumber(Track.Lip.X, Track.FieldEndX), side() * rng:NextNumber(55, 190)), rng:NextNumber(4, 9), rng)
 	end
 end

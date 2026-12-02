@@ -44,7 +44,7 @@ local function statText(name: string, level: number): string
 	if name == "Glide" then
 		return string.format("%s  x%.2f > x%.2f", def.Stat, 1 - Config.glide(level), 1 - Config.glide(level + 1))
 	end
-	return string.format("%s  x%.1f > x%.1f", def.Stat, Config.multiplier(name, level), Config.multiplier(name, level + 1))
+	return string.format("%s  x%.2f > x%.2f", def.Stat, Config.effective(name, level), Config.effective(name, level + 1))
 end
 
 function UpgradeUI.start()

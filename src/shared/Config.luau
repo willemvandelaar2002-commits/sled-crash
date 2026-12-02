@@ -13,8 +13,9 @@ Config.World = {
 	RunoutY = 20, -- height of that flat; the slope top is computed from it
 	KickerLength = 30,
 	KickerAngle = 22, -- degrees up
-	FieldLength = 2500, -- flat snowfield after the lip, at Y = 0 (Golden Sled + upgrades fly far)
-	FieldWidth = 400,
+	FieldLength = 8000, -- snowfield after the lip, at Y = 0; fully maxed players reach ~5,500-6,500
+	FieldWidth = 400, -- invisible walls at both edges and at the end keep bodies in
+	GroundThickness = 40, -- thick, so fast-falling bodies can't tunnel through
 	PlatformLength = 24, -- start platform at the top
 	BankHeight = 6, -- snowbanks along the slope edges
 	SignEvery = 50, -- distance signs on the snowfield
@@ -123,9 +124,14 @@ Config.Bones = {
 -- Zones on the snowfield (From = studs past the lip). Friction < 1 = slippery.
 Config.Zones = {
 	{ Name = "Snowfield", From = 0, Material = Enum.Material.Snow, Color = Color3.fromRGB(240, 246, 255), Friction = 0.6 },
-	{ Name = "Frozen Lake", From = 450, Material = Enum.Material.Ice, Color = Color3.fromRGB(175, 220, 255), Friction = 0.03 },
-	{ Name = "Igloo Village", From = 950, Material = Enum.Material.Snow, Color = Color3.fromRGB(236, 242, 255), Friction = 0.6 },
-	{ Name = "Ice Canyon", From = 1550, Material = Enum.Material.Glacier, Color = Color3.fromRGB(200, 230, 255), Friction = 0.3 },
+	{ Name = "Frozen Lake", From = 400, Material = Enum.Material.Ice, Color = Color3.fromRGB(175, 220, 255), Friction = 0.15 },
+	{ Name = "Igloo Village", From = 800, Material = Enum.Material.Snow, Color = Color3.fromRGB(236, 242, 255), Friction = 0.6 },
+	{ Name = "Ice Canyon", From = 1300, Material = Enum.Material.Glacier, Color = Color3.fromRGB(200, 230, 255), Friction = 0.3 },
+	{ Name = "Pine Forest", From = 1900, Material = Enum.Material.Snow, Color = Color3.fromRGB(232, 244, 240), Friction = 0.6 },
+	{ Name = "Aurora Plains", From = 2600, Material = Enum.Material.Snow, Color = Color3.fromRGB(225, 235, 255), Friction = 0.5 },
+	{ Name = "Glacier Peaks", From = 3400, Material = Enum.Material.Glacier, Color = Color3.fromRGB(190, 225, 250), Friction = 0.3 },
+	{ Name = "Yeti Valley", From = 4300, Material = Enum.Material.Snow, Color = Color3.fromRGB(238, 240, 250), Friction = 0.6 },
+	{ Name = "North Pole", From = 5300, Material = Enum.Material.Snow, Color = Color3.fromRGB(250, 245, 245), Friction = 0.6 },
 }
 
 function Config.zoneAt(distance: number): (number, any)
@@ -140,11 +146,11 @@ end
 
 -- Breakables on the snowfield.
 Config.Breakables = {
-	Count = 45,
+	Count = 100,
 	RespawnTime = 20,
 	MinSpacing = 18,
 	FirstX = 40, -- studs past the lip
-	LastX = 2200,
+	LastX = 7400,
 	SpreadZ = 45,
 	HitMargin = 2.5, -- extra reach around the runner/sled
 	Impulse = 60, -- outward speed of the pieces
@@ -158,7 +164,7 @@ Config.Breakables = {
 	-- Further out pays more: coins x (1 + ZoneBonus per ZoneEvery studs past the lip).
 	ZoneEvery = 250,
 	ZoneBonus = 0.5,
-	GoldCount = 8,
+	GoldCount = 16,
 	GoldFrom = 800, -- studs past the lip
 }
 
@@ -210,7 +216,7 @@ Config.Upgrades = {
 	Sled = { BasePrice = 50, Step = 0.08, MaxLevel = 30, Label = "Faster Sled", Stat = "Top speed", Color = Color3.fromRGB(250, 70, 70) },
 	Ramp = { BasePrice = 75, Step = 0.10, MaxLevel = 30, Label = "Bigger Ramp", Stat = "Launch power", Color = Color3.fromRGB(65, 151, 255) },
 	-- Glide: each level cancels Step of gravity while you fly (longer, floatier flights)
-	Glide = { BasePrice = 120, Step = 0.03, MaxLevel = 15, Label = "Glider", Stat = "Gravity", Color = Color3.fromRGB(153, 83, 238) },
+	Glide = { BasePrice = 120, Step = 0.03, MaxLevel = 10, Label = "Glider", Stat = "Gravity", Color = Color3.fromRGB(153, 83, 238) },
 }
 Config.UpgradeOrder = { "Sled", "Ramp", "Glide" }
 
@@ -218,10 +224,10 @@ Config.UpgradeOrder = { "Sled", "Ramp", "Glide" }
 export type SledType = { Id: string, Name: string, Price: number, Speed: number, Launch: number, Style: string, Color: Color3, Trim: Color3 }
 Config.SledTypes = {
 	{ Id = "Wooden", Name = "Wooden Sled", Price = 0, Speed = 1.0, Launch = 1.0, Style = "Wood", Color = Color3.fromRGB(205, 60, 50), Trim = Color3.fromRGB(250, 230, 180) },
-	{ Id = "Racer", Name = "Racer", Price = 600, Speed = 1.12, Launch = 1.0, Style = "Racer", Color = Color3.fromRGB(240, 50, 60), Trim = Color3.fromRGB(250, 250, 255) },
-	{ Id = "Bobsled", Name = "Bobsled", Price = 3000, Speed = 1.25, Launch = 1.08, Style = "Bob", Color = Color3.fromRGB(40, 110, 230), Trim = Color3.fromRGB(255, 215, 60) },
-	{ Id = "Rocket", Name = "Rocket Sled", Price = 12000, Speed = 1.4, Launch = 1.15, Style = "Rocket", Color = Color3.fromRGB(70, 75, 90), Trim = Color3.fromRGB(255, 120, 30) },
-	{ Id = "Golden", Name = "Golden Sled", Price = 50000, Speed = 1.6, Launch = 1.3, Style = "Gold", Color = Color3.fromRGB(255, 200, 50), Trim = Color3.fromRGB(255, 245, 200) },
+	{ Id = "Racer", Name = "Racer", Price = 600, Speed = 1.08, Launch = 1.0, Style = "Racer", Color = Color3.fromRGB(240, 50, 60), Trim = Color3.fromRGB(250, 250, 255) },
+	{ Id = "Bobsled", Name = "Bobsled", Price = 3000, Speed = 1.15, Launch = 1.05, Style = "Bob", Color = Color3.fromRGB(40, 110, 230), Trim = Color3.fromRGB(255, 215, 60) },
+	{ Id = "Rocket", Name = "Rocket Sled", Price = 12000, Speed = 1.22, Launch = 1.1, Style = "Rocket", Color = Color3.fromRGB(70, 75, 90), Trim = Color3.fromRGB(255, 120, 30) },
+	{ Id = "Golden", Name = "Golden Sled", Price = 50000, Speed = 1.3, Launch = 1.15, Style = "Gold", Color = Color3.fromRGB(255, 200, 50), Trim = Color3.fromRGB(255, 245, 200) },
 } :: { SledType }
 
 function Config.sledType(id: string?): SledType
@@ -246,13 +252,20 @@ function Config.multiplier(name: string, level: number): number
 	return 1 + Config.Upgrades[name].Step * level
 end
 
+-- Upgrade levels act through a square root: flight distance grows with speed
+-- squared, so this keeps distance growing about linearly with upgrades
+-- (level 0 ~300 m, mid-game ~1-2k, everything maxed ~10k).
+function Config.effective(name: string, level: number): number
+	return math.sqrt(Config.multiplier(name, level))
+end
+
 function Config.topSpeed(sledLevel: number, sledId: string?): number
-	return Config.Sled.BaseTopSpeed * Config.multiplier("Sled", sledLevel) * Config.sledType(sledId).Speed
+	return Config.Sled.BaseTopSpeed * Config.effective("Sled", sledLevel) * Config.sledType(sledId).Speed
 end
 
 -- Launch velocity from the sled's current speed and sideways speed.
 function Config.launchVelocity(speed: number, sideways: number, rampLevel: number, sledId: string?): Vector3
-	local m = Config.multiplier("Ramp", rampLevel) * Config.sledType(sledId).Launch
+	local m = Config.effective("Ramp", rampLevel) * Config.sledType(sledId).Launch
 	return Vector3.new(speed * Config.Launch.Forward * m, speed * Config.Launch.Up * m, sideways)
 end
 
