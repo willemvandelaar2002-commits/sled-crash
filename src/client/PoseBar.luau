@@ -55,7 +55,7 @@ function PoseBar.start()
 		local label = btn:FindFirstChild("Label") :: TextLabel
 		btn.Activated:Connect(function()
 			if AirControl.unlocked(name) then
-				AirControl.setPose(name)
+				AirControl.choose(name)
 			else
 				RunUI.popText("UNLOCKS AT " .. string.upper(Config.Zones[def.UnlockZone].Name), C(255, 200, 120), 0.5, 0.72, 40)
 			end
@@ -77,10 +77,14 @@ function PoseBar.start()
 	end
 
 	AirControl.Changed:Connect(refresh)
-	AirControl.Flight:Connect(function(on: boolean)
-		bar.Visible = on
+	-- visible on the slope (to pick a pose for the lip) and in the air
+	local function onState()
+		local rs = player:GetAttribute("RunState")
+		bar.Visible = rs == "Sledding" or AirControl.active()
 		refresh(AirControl.current())
-	end)
+	end
+	AirControl.Flight:Connect(onState)
+	player:GetAttributeChangedSignal("RunState"):Connect(onState)
 	player:GetAttributeChangedSignal("ZoneReached"):Connect(function()
 		refresh(AirControl.current())
 	end)

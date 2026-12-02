@@ -85,6 +85,7 @@ type State = {
 	conn: RBXScriptConnection?,
 }
 local state: State? = nil
+local queued: string? = nil -- picked on the slope, applied at the lip
 
 local function isJoint(d: Instance): boolean
 	return (d:IsA("Motor6D") or d:IsA("AnimationConstraint")) and d.Name ~= "Root" and d.Name ~= "RootJoint"
@@ -226,6 +227,13 @@ local function start(character: Model)
 	groundParams.FilterDescendantsInstances = if map then { map } else {}
 	local airSteerForce: VectorForce? = nil
 
+	if queued and unlocked(queued) then
+		local q = queued
+		queued = nil
+		task.defer(setPose, q) -- right after the launch velocities are set
+	end
+	queued = nil
+
 	s.conn = Engine.Stepped:Connect(function()
 		if not character.Parent or player:GetAttribute("RunState") == "Result" then
 			stop()
@@ -294,7 +302,18 @@ local function start(character: Model)
 end
 
 function AirControl.current(): string?
-	return if state then state.pose else nil
+	return if state then state.pose else queued
+end
+
+-- A key / button press: in the air it sets the pose, on the slope it queues it
+-- for the lip (press again to cancel).
+function AirControl.choose(name: string)
+	if state then
+		setPose(name)
+	elseif player:GetAttribute("RunState") == "Sledding" and unlocked(name) then
+		queued = if queued == name then nil else name
+		changedEvent:Fire(queued)
+	end
 end
 
 function AirControl.active(): boolean
@@ -305,12 +324,12 @@ function AirControl.start()
 	SledClient.Launched:Connect(start)
 	-- keys 1-3
 	UserInputService.InputBegan:Connect(function(input, processed)
-		if processed or not state then
+		if processed then
 			return
 		end
 		for _, name in P.Order do
 			if input.KeyCode == P[name].Key then
-				setPose(name)
+				AirControl.choose(name)
 			end
 		end
 	end)
@@ -318,6 +337,7 @@ function AirControl.start()
 		local rs = player:GetAttribute("RunState")
 		if rs == "Idle" or rs == "Sledding" then
 			stop()
+			queued = nil
 		end
 	end)
 end
