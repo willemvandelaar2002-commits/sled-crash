@@ -72,8 +72,18 @@ Config.Breakables = {
 		Snowman = { Coins = 10, Weight = 14, Radius = 3.5 },
 		Present = { Coins = 25, Weight = 10, Radius = 3.5 },
 		Tree = { Coins = 50, Weight = 6, Radius = 4 },
+		GoldPresent = { Coins = 150, Weight = 0, Radius = 3.8 }, -- only placed far out (below)
 	},
+	-- Further out pays more: coins x (1 + ZoneBonus per ZoneEvery studs past the lip).
+	ZoneEvery = 250,
+	ZoneBonus = 0.5,
+	GoldCount = 6,
+	GoldFrom = 800, -- studs past the lip
 }
+
+function Config.zoneMultiplier(distance: number): number
+	return 1 + math.floor(math.max(0, distance) / Config.Breakables.ZoneEvery) * Config.Breakables.ZoneBonus
+end
 
 -- Sounds (Creator Store ids, the same ones Crush It uses; they load in Play).
 Config.Sounds = {
@@ -102,7 +112,33 @@ Config.PriceGrowth = 1.6
 Config.Upgrades = {
 	Sled = { BasePrice = 50, Step = 0.08, MaxLevel = 30, Label = "Faster Sled", Stat = "Top speed", Color = Color3.fromRGB(250, 70, 70) },
 	Ramp = { BasePrice = 75, Step = 0.10, MaxLevel = 30, Label = "Bigger Ramp", Stat = "Launch power", Color = Color3.fromRGB(65, 151, 255) },
+	-- Glide: each level cancels Step of gravity while you fly (longer, floatier flights)
+	Glide = { BasePrice = 120, Step = 0.03, MaxLevel = 15, Label = "Glider", Stat = "Gravity", Color = Color3.fromRGB(153, 83, 238) },
 }
+Config.UpgradeOrder = { "Sled", "Ramp", "Glide" }
+
+-- Sled types, bought once and equipped (shop). Speed / Launch multiply on top of upgrades.
+export type SledType = { Id: string, Name: string, Price: number, Speed: number, Launch: number, Style: string, Color: Color3, Trim: Color3 }
+Config.SledTypes = {
+	{ Id = "Wooden", Name = "Wooden Sled", Price = 0, Speed = 1.0, Launch = 1.0, Style = "Wood", Color = Color3.fromRGB(205, 60, 50), Trim = Color3.fromRGB(250, 230, 180) },
+	{ Id = "Racer", Name = "Racer", Price = 600, Speed = 1.12, Launch = 1.0, Style = "Racer", Color = Color3.fromRGB(240, 50, 60), Trim = Color3.fromRGB(250, 250, 255) },
+	{ Id = "Bobsled", Name = "Bobsled", Price = 3000, Speed = 1.25, Launch = 1.08, Style = "Bob", Color = Color3.fromRGB(40, 110, 230), Trim = Color3.fromRGB(255, 215, 60) },
+	{ Id = "Rocket", Name = "Rocket Sled", Price = 12000, Speed = 1.4, Launch = 1.15, Style = "Rocket", Color = Color3.fromRGB(70, 75, 90), Trim = Color3.fromRGB(255, 120, 30) },
+	{ Id = "Golden", Name = "Golden Sled", Price = 50000, Speed = 1.6, Launch = 1.3, Style = "Gold", Color = Color3.fromRGB(255, 200, 50), Trim = Color3.fromRGB(255, 245, 200) },
+} :: { SledType }
+
+function Config.sledType(id: string?): SledType
+	for _, t in Config.SledTypes do
+		if t.Id == id then
+			return t
+		end
+	end
+	return Config.SledTypes[1]
+end
+
+function Config.glide(level: number): number
+	return Config.Upgrades.Glide.Step * level
+end
 
 function Config.price(name: string, level: number): number
 	local u = Config.Upgrades[name]
@@ -113,13 +149,13 @@ function Config.multiplier(name: string, level: number): number
 	return 1 + Config.Upgrades[name].Step * level
 end
 
-function Config.topSpeed(sledLevel: number): number
-	return Config.Sled.BaseTopSpeed * Config.multiplier("Sled", sledLevel)
+function Config.topSpeed(sledLevel: number, sledId: string?): number
+	return Config.Sled.BaseTopSpeed * Config.multiplier("Sled", sledLevel) * Config.sledType(sledId).Speed
 end
 
 -- Launch velocity from the sled's current speed and sideways speed.
-function Config.launchVelocity(speed: number, sideways: number, rampLevel: number): Vector3
-	local m = Config.multiplier("Ramp", rampLevel)
+function Config.launchVelocity(speed: number, sideways: number, rampLevel: number, sledId: string?): Vector3
+	local m = Config.multiplier("Ramp", rampLevel) * Config.sledType(sledId).Launch
 	return Vector3.new(speed * Config.Launch.Forward * m, speed * Config.Launch.Up * m, sideways)
 end
 

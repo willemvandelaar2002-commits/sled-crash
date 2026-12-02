@@ -10,7 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Track = require(ReplicatedStorage.Shared.Track)
 local Groups = require(ReplicatedStorage.Shared.Groups)
-local Models = require(script.Parent.Models)
+local Models = require(ReplicatedStorage.Shared.Models)
 
 local SledController = {}
 
@@ -18,7 +18,7 @@ local folder = Instance.new("Folder")
 folder.Name = "Sleds"
 folder.Parent = Workspace
 
-function SledController.mount(player: Player, character: Model): BasePart?
+function SledController.mount(player: Player, character: Model, sledId: string): BasePart?
 	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not root then
 		return nil
@@ -32,7 +32,7 @@ function SledController.mount(player: Player, character: Model): BasePart?
 	-- No friction: speed comes from the client's LinearVelocity, not from grip.
 	sled.CustomPhysicalProperties = PhysicalProperties.new(0.7, 0, 0, 100, 1)
 	sled.CFrame = CFrame.new(Track.SledStart)
-	Models.dressSled(sled, Color3.fromRGB(205, 60, 50))
+	Models.dressSled(sled, Config.sledType(sledId))
 
 	-- One attachment for the client's movers. Axis = Z: AlignOrientation keeps the
 	-- sled's sideways axis level with world Z, so it can pitch with the slope but not yaw or roll.

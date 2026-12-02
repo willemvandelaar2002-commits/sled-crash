@@ -223,7 +223,7 @@ function Juice.start()
 	-- Smash bursts.
 	Net.event("Smashed").OnClientEvent:Connect(function(h: any)
 		local pos = h.position :: Vector3
-		if h.kind == "Present" then
+		if h.kind == "Present" or h.kind == "GoldPresent" then
 			burst(pos, CONFETTI, 40, SPARKLE, 45, 0.8)
 		elseif h.kind == "Tree" then
 			burst(pos, NEEDLES, 35, SPARKLE, 40, 0.7)

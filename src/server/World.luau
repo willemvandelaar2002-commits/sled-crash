@@ -8,7 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Track = require(ReplicatedStorage.Shared.Track)
 local Groups = require(ReplicatedStorage.Shared.Groups)
-local Models = require(script.Parent.Models)
+local Models = require(ReplicatedStorage.Shared.Models)
 local Lighting = game:GetService("Lighting")
 
 local W = Config.World

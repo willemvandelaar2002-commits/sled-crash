@@ -37,6 +37,8 @@ type Run = {
 	smashCoins: number,
 	sledLevel: number,
 	rampLevel: number,
+	sledId: string,
+	glideLevel: number,
 	maxDistance: number,
 	ended: boolean,
 }
@@ -50,10 +52,10 @@ local function setState(player: Player, state: string)
 end
 
 -- Rough upper bound for how far these upgrade levels can fly + tumble.
-local function maxDistanceFor(sledLevel: number, rampLevel: number): number
-	local v = Config.topSpeed(sledLevel)
-	local lv = Config.launchVelocity(v, 0, rampLevel)
-	local g = Workspace.Gravity
+local function maxDistanceFor(sledLevel: number, rampLevel: number, sledId: string, glideLevel: number): number
+	local v = Config.topSpeed(sledLevel, sledId)
+	local lv = Config.launchVelocity(v, 0, rampLevel, sledId)
+	local g = Workspace.Gravity * (1 - Config.glide(glideLevel)) -- the glider lowers gravity in flight
 	local peak = Track.Lip.Y + (lv.Y * lv.Y) / (2 * g)
 	local airTime = lv.Y / g + math.sqrt(2 * peak / g)
 	return (lv.X * airTime + Config.Distance.SlideAllowance) * Config.Distance.Slack
@@ -132,8 +134,8 @@ local function launch(player: Player, run: Run)
 	setState(player, "Flying")
 	-- Speed as the server sees it, capped at what the Sled level allows.
 	local v = run.root.AssemblyLinearVelocity
-	local speed = math.clamp(v.X, 0, Config.topSpeed(run.sledLevel))
-	local launchVelocity = Config.launchVelocity(speed, v.Z, run.rampLevel)
+	local speed = math.clamp(v.X, 0, Config.topSpeed(run.sledLevel, run.sledId))
+	local launchVelocity = Config.launchVelocity(speed, v.Z, run.rampLevel, run.sledId)
 	if run.sled then
 		SledController.launch(run.sled, launchVelocity)
 		run.lastSled = run.sled.Position
@@ -170,7 +172,9 @@ local function onGo(player: Player)
 	end
 	local sledLevel = Upgrades.level(player, "Sled")
 	local rampLevel = Upgrades.level(player, "Ramp")
-	local sled = SledController.mount(player, character)
+	local glideLevel = Upgrades.level(player, "Glide")
+	local sledId = Upgrades.equippedSled(player)
+	local sled = SledController.mount(player, character, sledId)
 	if not sled then
 		return
 	end
@@ -188,13 +192,17 @@ local function onGo(player: Player)
 		smashCoins = 0,
 		sledLevel = sledLevel,
 		rampLevel = rampLevel,
-		maxDistance = maxDistanceFor(sledLevel, rampLevel),
+		sledId = sledId,
+		glideLevel = glideLevel,
+		maxDistance = maxDistanceFor(sledLevel, rampLevel, sledId, glideLevel),
 		ended = false,
 	}
 	runs[player] = run
 	-- Levels the client should drive with (snapshot at Go).
-	character:SetAttribute("TopSpeed", Config.topSpeed(sledLevel))
+	character:SetAttribute("TopSpeed", Config.topSpeed(sledLevel, sledId))
 	character:SetAttribute("RampLevel", rampLevel)
+	character:SetAttribute("SledId", sledId)
+	character:SetAttribute("Glide", Config.glide(glideLevel))
 	setState(player, "Sledding")
 	humanoid.Died:Once(function()
 		endRun(player, run)
