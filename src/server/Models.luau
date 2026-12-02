@@ -155,8 +155,9 @@ function Models.christmasTree(m: Model, base: Vector3, rng: Random)
 		-- ornaments on the four slopes
 		for _, d in { Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis } do
 			local side = d:Cross(Vector3.yAxis) * rng:NextNumber(-0.25, 0.25) * t.w
-			local pos = base + Vector3.new(0, t.y + t.h * 0.35, 0) + d * (t.w * 0.28) + side
-			part(m, Enum.PartType.Ball, Vector3.one * 0.6, CFrame.new(pos), ORNAMENTS[rng:NextInteger(1, #ORNAMENTS)], { Material = Enum.Material.Neon })
+			-- the slope surface at 0.3 x width out is at 0.4 x height: sit the ball just on it
+			local pos = base + Vector3.new(0, t.y + t.h * 0.47, 0) + d * (t.w * 0.3) + side
+			part(m, Enum.PartType.Ball, Vector3.one * 0.8, CFrame.new(pos), ORNAMENTS[rng:NextInteger(1, #ORNAMENTS)], { Material = Enum.Material.Neon })
 		end
 	end
 	-- star
