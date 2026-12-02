@@ -22,6 +22,8 @@ local World = require(script.Parent.World)
 local SledController = require(script.Parent.SledController)
 local Breakables = require(script.Parent.Breakables)
 local Upgrades = require(script.Parent.Upgrades)
+local Quests = require(script.Parent.Quests)
+local Leaderboard = require(script.Parent.Leaderboard)
 
 type Run = {
 	state: string,
@@ -35,6 +37,7 @@ type Run = {
 	stillTime: number,
 	smashes: number,
 	smashCoins: number,
+	kinds: { [string]: number },
 	sledLevel: number,
 	rampLevel: number,
 	sledId: string,
@@ -85,6 +88,11 @@ local function endRun(player: Player, run: Run)
 	Upgrades.addCoins(player, coins)
 	local newRecord = distance > 0 and Upgrades.submitDistance(player, distance)
 	Upgrades.recordRun(player, distance, run.smashes)
+	Quests.onRun(player, distance, run.smashes, run.kinds)
+	if newRecord then
+		Leaderboard.submit(player, distance)
+		Leaderboard.redrawSoon()
+	end
 	run.state = "Result"
 	setState(player, "Result")
 	Net.event("RunResult"):FireClient(player, {
@@ -190,6 +198,7 @@ local function onGo(player: Player)
 		stillTime = 0,
 		smashes = 0,
 		smashCoins = 0,
+		kinds = {},
 		sledLevel = sledLevel,
 		rampLevel = rampLevel,
 		sledId = sledId,
@@ -241,6 +250,7 @@ local function step(dt: number)
 			for _, h in hits do
 				run.smashCoins += h.coins
 				run.smashes += 1
+				run.kinds[h.kind] = (run.kinds[h.kind] or 0) + 1
 				Net.event("Smashed"):FireClient(player, h)
 			end
 

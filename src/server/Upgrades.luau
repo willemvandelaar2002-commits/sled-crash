@@ -27,6 +27,7 @@ local DEFAULTS = {
 	Best = 0,
 	Upgrades = { Sled = 0, Ramp = 0, Glide = 0 },
 	Sleds = { Owned = { Wooden = true }, Equipped = "Wooden" },
+	Quests = { Day = 0, List = {} }, -- managed by Quests.luau
 	Stats = { Runs = 0, TotalDistance = 0, Smashes = 0 },
 }
 
@@ -49,7 +50,7 @@ local function sanitize(data: any): any
 	if typeof(data.Schema) ~= "number" then
 		data.Schema = SCHEMA
 	end
-	for _, k in { "Upgrades", "Stats", "Sleds" } do
+	for _, k in { "Upgrades", "Stats", "Sleds", "Quests" } do
 		if typeof(data[k]) ~= "table" then
 			data[k] = {}
 		end
@@ -73,6 +74,23 @@ local function sanitize(data: any): any
 	end
 	owned[Config.SledTypes[1].Id] = true
 	data.Sleds.Owned = owned
+	-- quests: any malformed entry -> drop the whole day's list (Quests.luau re-rolls it)
+	local okQuests = typeof(data.Quests.Day) == "number" and typeof(data.Quests.List) == "table"
+	if okQuests then
+		for i, q in data.Quests.List do
+			if typeof(i) ~= "number" or typeof(q) ~= "table" or typeof(q.Id) ~= "string" or typeof(q.Goal) ~= "number" then
+				okQuests = false
+				break
+			end
+			q.Goal = math.max(1, count(q.Goal))
+			q.Progress = math.min(count(q.Progress), q.Goal)
+			q.Reward = count(q.Reward)
+			q.Claimed = q.Claimed == true
+		end
+	end
+	if not okQuests then
+		data.Quests = { Day = 0, List = {} }
+	end
 	if typeof(data.Sleds.Equipped) ~= "string" or not owned[data.Sleds.Equipped] then
 		data.Sleds.Equipped = Config.SledTypes[1].Id
 	end
