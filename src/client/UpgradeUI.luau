@@ -24,6 +24,7 @@ local ORDER = { "Sled", "Ramp" }
 
 local function bold(parent: Instance, props: { [string]: any }, thickness: number?): TextLabel
 	local l = Instance.new("TextLabel")
+	l.TextColor3 = Color3.new(1, 1, 1)
 	for k, v in props do
 		(l :: any)[k] = v
 	end

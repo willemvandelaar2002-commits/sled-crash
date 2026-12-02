@@ -54,7 +54,12 @@ end
 
 -- A bold text label (Style.bold: thick outline + drop shadow).
 local function bold(parent: Instance, props: { [string]: any }, thickness: number?): TextLabel
-	local l = make("TextLabel", props)
+	local l = make("TextLabel", { TextColor3 = Color3.new(1, 1, 1) })
+	for k, v in props do
+		if k ~= "Parent" then
+			(l :: any)[k] = v
+		end
+	end
 	l.BackgroundTransparency = 1
 	l.Font = Style.Font
 	l.TextScaled = true

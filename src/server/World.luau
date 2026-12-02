@@ -139,7 +139,8 @@ local function buildTrack()
 	spawn.Neutral = true
 	spawn.Duration = 0
 	spawn.Size = Vector3.new(6, 1, 6)
-	spawn.Position = Track.SpawnPoint + Vector3.new(0, 0.5, 0)
+	local spawnPos = Track.SpawnPoint + Vector3.new(0, 0.5, 0)
+	spawn.CFrame = CFrame.lookAt(spawnPos, spawnPos + Vector3.xAxis) -- spawn facing down the hill
 	spawn.Color = Color3.fromRGB(90, 170, 255)
 	spawn.Material = Enum.Material.SmoothPlastic
 	spawn.Parent = map
