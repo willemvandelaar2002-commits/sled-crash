@@ -74,8 +74,9 @@ end
 -- Rough upper bound for how far these upgrade levels can fly + tumble.
 local function maxDistanceFor(sledLevel: number, rampLevel: number, sledId: string, glideLevel: number): number
 	local v = Config.topSpeed(sledLevel, sledId) * (1 + 2 * Config.Course.BoostAmount) -- boost pads
-	local lv = Config.launchVelocity(v, 0, rampLevel, sledId)
-	local g = Workspace.Gravity * (1 - Config.glide(glideLevel)) -- the glider lowers gravity in flight
+	local lv = Config.launchVelocity(v, 0, rampLevel, sledId) * (1 + Config.Poses.Torpedo.Boost) -- torpedo burst
+	-- the glider and the Eagle pose both lower gravity in flight
+	local g = Workspace.Gravity * math.max(0.2, 1 - Config.glide(glideLevel) - Config.Poses.Eagle.Lift)
 	local peak = Track.Lip.Y + (lv.Y * lv.Y) / (2 * g)
 	local airTime = lv.Y / g + math.sqrt(2 * peak / g)
 	return (lv.X * airTime + Config.Distance.SlideAllowance) * Config.Distance.Slack

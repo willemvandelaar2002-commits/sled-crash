@@ -29,6 +29,8 @@ local SledClient = {}
 
 local boostedEvent = Instance.new("BindableEvent")
 SledClient.Boosted = boostedEvent.Event -- fired when a boost pad kicks in (Juice listens)
+local launchedEvent = Instance.new("BindableEvent")
+SledClient.Launched = launchedEvent.Event -- (character) the body just went limp at the lip (AirControl listens)
 
 local UserInputService = game:GetService("UserInputService")
 local StarterPlayer = game:GetService("StarterPlayer")
@@ -160,6 +162,7 @@ local function launch(character: Model, sled: BasePart?, velocity: Vector3)
 		sled.AssemblyLinearVelocity = velocity * Config.Launch.SledShare
 	end
 	goLimp(character, velocity)
+	launchedEvent:Fire(character)
 end
 
 local function startSledding(character: Model)
@@ -255,5 +258,7 @@ function SledClient.start()
 		end
 	end)
 end
+
+SledClient.steerInput = steerInput -- A/D / stick, also used for air steering
 
 return SledClient

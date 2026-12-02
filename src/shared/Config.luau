@@ -82,6 +82,16 @@ Config.Course = {
 	BoostDecay = 0.18,
 }
 
+-- Air poses (client physics, keys 1-3 or the on-screen buttons; again = go limp).
+-- UnlockZone = index into Config.Zones that unlocks the pose (1 = from the start).
+Config.Poses = {
+	Order = { "Eagle", "Cannonball", "Torpedo" },
+	Steer = 40, -- sideways air control (studs/s^2) in any pose; x EagleSteer for the Eagle
+	Eagle = { Name = "EAGLE", Icon = "🦅", Key = Enum.KeyCode.One, UnlockZone = 1, Lift = 0.3, SteerMult = 2.5 },
+	Cannonball = { Name = "CANNONBALL", Icon = "💣", Key = Enum.KeyCode.Two, UnlockZone = 2, Spin = 12, Bounce = 0.85 },
+	Torpedo = { Name = "TORPEDO", Icon = "🚀", Key = Enum.KeyCode.Three, UnlockZone = 3, Boost = 0.12, SkimFriction = 0.05 },
+}
+
 -- Air time: coins per second spent in the air (more than Min seconds at a time).
 Config.Air = {
 	CoinsPerSecond = 25,
