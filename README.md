@@ -54,9 +54,14 @@ change run there.
 - Slope: coin trails to steer into (`Config.Course`, positions in
   `shared/Course.luau`, drawn per player by `client/Pickups.luau`, paid by the
   server from your path) and boost pads (+30% speed, fading).
-- Flight: air-time coins (server raycasts under the body), bone breaks on hard
-  impacts (server measures velocity from position windows; 1-4 bones per hit,
-  trees break one), smashes.
+- Flight: air-time coins (server raycasts under the body), smashes, and the
+  Hall of Meat: hard impacts (server velocity from position windows) break 1-4
+  bones from the body part that hit the ground (lowest part); special bones
+  (skull, spine, pelvis) pay most; several bones in one hit = combo bonus.
+  `client/MeatUI.luau` shows a body figure that lights up red.
+- Ragdoll (`shared/Ragdoll.luau`): loose joint limits, per-limb spin at
+  launch; handles Motor6D *and* AnimationConstraint joints (Roblox's avatar
+  joint upgrade replaces Motor6Ds; without this the body flew rigid).
 - Field (8000 m, `Config.Zones`): Snowfield, Frozen Lake (slippery ice),
   Igloo Village, Ice Canyon, Pine Forest, Aurora Plains, Glacier Peaks,
   Yeti Valley, North Pole. HUD shows the zone and "NEXT". Invisible walls at

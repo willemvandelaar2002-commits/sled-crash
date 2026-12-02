@@ -65,13 +65,13 @@ function GoalsUI.start()
 	bar.Name = "GoalBar"
 	bar.AnchorPoint = Vector2.new(0.5, 0)
 	bar.Position = UDim2.new(0.5, 0, 0, 12)
-	bar.Size = UDim2.fromOffset(470, 92)
+	bar.Size = UDim2.fromOffset(400, 64)
 	bar.Parent = gui
 	Style.panel(bar, C(255, 170, 40), C(200, 100, 20))
-	local goalTitle = bold(bar, { Position = UDim2.fromOffset(14, 6), Size = UDim2.new(1, -28, 0, 30), Text = "", ZIndex = 4 }, 3)
+	local goalTitle = bold(bar, { Position = UDim2.fromOffset(12, 5), Size = UDim2.new(1, -24, 0, 24), Text = "", ZIndex = 4 }, 2)
 	local track = Instance.new("Frame")
-	track.Position = UDim2.fromOffset(14, 40)
-	track.Size = UDim2.new(1, -28, 0, 24)
+	track.Position = UDim2.fromOffset(12, 32)
+	track.Size = UDim2.new(1, -24, 0, 24)
 	track.ZIndex = 4
 	track.Parent = bar
 	Style.panel(track, C(40, 50, 75))
@@ -86,7 +86,6 @@ function GoalsUI.start()
 	fc.CornerRadius = UDim.new(0, 5)
 	fc.Parent = fill
 	local goalCount = bold(track, { Size = UDim2.fromScale(1, 1), Text = "", ZIndex = 6 }, 2)
-	local goalReward = bold(bar, { Position = UDim2.fromOffset(14, 66), Size = UDim2.new(1, -28, 0, 22), Text = "", TextColor3 = C(255, 240, 160), ZIndex = 4 }, 2)
 
 	local function refreshBar()
 		local r = reached()
@@ -95,15 +94,12 @@ function GoalsUI.start()
 			goalTitle.Text = "ALL ZONES DISCOVERED!"
 			fill.Size = UDim2.new(1, -8, 1, -8)
 			goalCount.Text = "Best " .. best() .. " m"
-			goalReward.Text = "You reached the North Pole. Legend."
 			return
 		end
-		goalTitle.Text = "NEXT GOAL: REACH " .. string.upper(nextZone.Name)
+		goalTitle.Text = string.format("NEXT: %s   +%d", string.upper(nextZone.Name), nextZone.Reward or 0)
 		local f = math.clamp(best() / nextZone.From, 0, 1)
 		fill.Size = UDim2.new(f, -8 * f, 1, -8)
 		goalCount.Text = string.format("%d / %d m", best(), nextZone.From)
-		local trail = if nextZone.Trail then Config.trail(nextZone.Trail).Name .. " trail" else nil
-		goalReward.Text = string.format("Reward: +%d coins", nextZone.Reward or 0) .. (if trail then ("  &  " .. trail) else "")
 	end
 
 	------------------------------------------------------------ MAP button + window

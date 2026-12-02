@@ -171,6 +171,7 @@ local function mirror(player: Player, data: any)
 	player:SetAttribute("OwnedTrails", table.concat(ownedTrails, ","))
 	player:SetAttribute("Trail", data.Trails.Equipped)
 	player:SetAttribute("ZoneReached", data.Progress.Zone)
+	player:SetAttribute("Runs", data.Stats.Runs)
 end
 
 function Upgrades.isLoaded(player: Player): boolean
@@ -207,6 +208,7 @@ function Upgrades.recordRun(player: Player, distance: number, smashes: number)
 		return
 	end
 	data.Stats.Runs += 1
+	player:SetAttribute("Runs", data.Stats.Runs)
 	data.Stats.TotalDistance += count(distance)
 	data.Stats.Smashes += count(smashes)
 end

@@ -61,16 +61,16 @@ function UpgradeUI.start()
 	rescale()
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
 
-	local CARD_H, GAP = 128, 12
+	local CARD_H, GAP = 92, 10
 	local holder = Instance.new("Frame")
 	holder.Name = "Upgrades"
 	holder.AnchorPoint = Vector2.new(0, 0.5)
 	holder.Position = UDim2.new(0, 16, 0.5, 0)
-	holder.Size = UDim2.fromOffset(270, 46 + #ORDER * (CARD_H + GAP))
+	holder.Size = UDim2.fromOffset(240, 40 + #ORDER * (CARD_H + GAP))
 	holder.BackgroundTransparency = 1
 	holder.Parent = gui
 
-	bold(holder, { Size = UDim2.new(1, 0, 0, 40), Text = "UPGRADES", TextXAlignment = Enum.TextXAlignment.Left }, 3)
+	bold(holder, { Size = UDim2.new(1, 0, 0, 32), Text = "UPGRADES", TextXAlignment = Enum.TextXAlignment.Left }, 3)
 
 	local refreshers: { () -> () } = {}
 	local function coins(): number
@@ -88,7 +88,7 @@ function UpgradeUI.start()
 		local def = Config.Upgrades[name]
 		local card = Instance.new("Frame")
 		card.Name = name
-		card.Position = UDim2.fromOffset(0, 46 + (i - 1) * (CARD_H + GAP))
+		card.Position = UDim2.fromOffset(0, 38 + (i - 1) * (CARD_H + GAP))
 		card.Size = UDim2.new(1, 0, 0, CARD_H)
 		card.Parent = holder
 		Style.panel(card, def.Color)
@@ -109,20 +109,13 @@ function UpgradeUI.start()
 			TextColor3 = C(255, 230, 120),
 			ZIndex = 4,
 		}, 2)
-		local stat = bold(card, {
-			Position = UDim2.fromOffset(12, 40),
-			Size = UDim2.new(1, -24, 0, 22),
-			TextXAlignment = Enum.TextXAlignment.Left,
-			Text = "",
-			TextColor3 = C(230, 240, 255),
-			ZIndex = 4,
-		}, 2)
+		local stat = { Text = "" } -- (stat line removed to keep the screen calm)
 
 		local buy = Instance.new("TextButton")
 		buy.Name = "Buy"
 		buy.AnchorPoint = Vector2.new(0.5, 1)
 		buy.Position = UDim2.new(0.5, 0, 1, -10)
-		buy.Size = UDim2.new(1, -24, 0, 48)
+		buy.Size = UDim2.new(1, -24, 0, 44)
 		buy.Text = ""
 		buy.ZIndex = 4
 		buy.Parent = card

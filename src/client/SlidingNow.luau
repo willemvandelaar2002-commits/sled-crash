@@ -64,7 +64,7 @@ function SlidingNow.start()
 			table.sort(list, function(a, b)
 				return a.d > b.d
 			end)
-			panel.Visible = #list > 0
+			panel.Visible = #list > 1 -- alone it's just noise
 			for i, r in rows do
 				local e = list[i]
 				r.name.Text = if e then (if e.p == player then "YOU" else e.p.DisplayName) else ""
