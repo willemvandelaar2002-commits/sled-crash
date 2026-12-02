@@ -1,6 +1,7 @@
 --!strict
 -- R15 ragdoll (adapted from the vault's "Snippets - Ragdoll").
 --
+-- Handles both joint kinds: Motor6D and AnimationConstraint (avatar joint upgrade).
 -- Server: Ragdoll.build(character) once per spawn. It adds disabled
 -- BallSocketConstraints on our own attachments (never the rig's), and
 -- NoCollisionConstraints between neighbouring limbs.
@@ -47,8 +48,27 @@ local function perpendicular(v: Vector3): Vector3
 	return p.Unit
 end
 
-local function isRootJoint(m: Motor6D): boolean
+local function isRootJoint(m: Instance): boolean
 	return m.Name == "Root" or m.Name == "RootJoint"
+end
+
+-- A body joint: classic Motor6D, or AnimationConstraint (Roblox's avatar joint
+-- upgrade swaps Motor6Ds for these at runtime; same names, they hold the limbs
+-- just as rigidly). Returns part0, part1 and the joint's offset in each part.
+local function jointInfo(j: Instance): (BasePart?, BasePart?, CFrame?, CFrame?)
+	if j:IsA("Motor6D") then
+		return j.Part0, j.Part1, j.C0, j.C1
+	elseif j:IsA("AnimationConstraint") then
+		local a0, a1 = j.Attachment0, j.Attachment1
+		if a0 and a1 and a0.Parent and a1.Parent and a0.Parent:IsA("BasePart") and a1.Parent:IsA("BasePart") then
+			return a0.Parent :: BasePart, a1.Parent :: BasePart, a0.CFrame, a1.CFrame
+		end
+	end
+	return nil, nil, nil, nil
+end
+
+local function isJoint(d: Instance): boolean
+	return (d:IsA("Motor6D") or d:IsA("AnimationConstraint")) and not isRootJoint(d)
 end
 
 function Ragdoll.build(character: Model)
@@ -61,23 +81,23 @@ function Ragdoll.build(character: Model)
 		humanoid.RequiresNeck = false -- a disabled neck must not kill a living ragdoll
 	end
 	for _, j in character:GetDescendants() do
-		if not j:IsA("Motor6D") or isRootJoint(j) then
+		if not isJoint(j) then
 			continue
 		end
-		local p0, p1 = j.Part0, j.Part1
-		if not (p0 and p1) then
+		local p0, p1, c0, c1 = jointInfo(j)
+		if not (p0 and p1 and c0 and c1) or p1:FindFirstChild(SOCKET_PREFIX .. j.Name) then
 			continue
 		end
 		local lim = LIMITS[j.Name] or DEFAULT
 		local a0 = Instance.new("Attachment")
 		a0.Name = "RagdollA0_" .. j.Name
-		a0.Position = j.C0.Position
+		a0.Position = (c0 :: CFrame).Position
 		a0.Axis = lim.axis
 		a0.SecondaryAxis = perpendicular(lim.axis)
 		a0.Parent = p0
 		local a1 = Instance.new("Attachment")
 		a1.Name = "RagdollA1_" .. j.Name
-		a1.Position = j.C1.Position
+		a1.Position = (c1 :: CFrame).Position
 		a1.Axis = lim.axis
 		a1.SecondaryAxis = perpendicular(lim.axis)
 		a1.Parent = p1
@@ -100,20 +120,20 @@ end
 
 -- Toggle the ragdoll. Safe to call on server and owning client; idempotent.
 function Ragdoll.set(character: Model, on: boolean)
-	local motors: { [string]: Motor6D } = {}
+	local motors: { [string]: { Instance } } = {}
 	local sockets: { BallSocketConstraint } = {}
 	for _, d in character:GetDescendants() do
-		if d:IsA("Motor6D") and not isRootJoint(d) then
-			motors[d.Name] = d
+		if isJoint(d) then
+			motors[d.Name] = motors[d.Name] or {}
+			table.insert(motors[d.Name], d)
 		elseif d:IsA("BallSocketConstraint") and string.sub(d.Name, 1, #SOCKET_PREFIX) == SOCKET_PREFIX then
 			table.insert(sockets, d)
 		end
 	end
 	for _, s in sockets do
 		s.Enabled = on
-		local m = motors[string.sub(s.Name, #SOCKET_PREFIX + 1)]
-		if m then
-			m.Enabled = not on
+		for _, m in motors[string.sub(s.Name, #SOCKET_PREFIX + 1)] or {} do
+			(m :: any).Enabled = not on -- Motor6D and AnimationConstraint both have Enabled
 		end
 	end
 	-- Limbs collide with the world while ragdolled (R15 limbs default to CanCollide = false).
