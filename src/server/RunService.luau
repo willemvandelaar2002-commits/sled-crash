@@ -51,6 +51,7 @@ type Run = {
 	winVel: Vector3?,
 	lastBone: number,
 	lastDistPush: number,
+	zoneSeen: number,
 	sledLevel: number,
 	rampLevel: number,
 	sledId: string,
@@ -148,21 +149,27 @@ end
 
 -- A white streak behind the flying body (server-side so everyone sees it;
 -- it goes away with the character on respawn).
-local function addTrail(root: BasePart)
+local function addTrail(root: BasePart, trailId: string)
+	local def = Config.trail(trailId)
 	local a0 = Instance.new("Attachment")
-	a0.Position = Vector3.new(0, 0.5, 0)
+	local half = if def.Wide then 1.1 else 0.5
+	a0.Position = Vector3.new(0, half, 0)
 	a0.Parent = root
 	local a1 = Instance.new("Attachment")
-	a1.Position = Vector3.new(0, -0.5, 0)
+	a1.Position = Vector3.new(0, -half, 0)
 	a1.Parent = root
 	local t = Instance.new("Trail")
 	t.Attachment0, t.Attachment1 = a0, a1
-	t.Lifetime = 0.3
+	t.Lifetime = if def.Wide then 0.45 else 0.3
 	t.MinLength = 0.2
 	t.FaceCamera = true
-	t.LightEmission = 0.3
-	t.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 200, 255))
-	t.Transparency = NumberSequence.new(0.55, 1)
+	t.LightEmission = if def.Glow then 1 else 0.3
+	local keys = {}
+	for i, c in def.Colors do
+		table.insert(keys, ColorSequenceKeypoint.new((i - 1) / math.max(1, #def.Colors - 1), c))
+	end
+	t.Color = ColorSequence.new(keys)
+	t.Transparency = NumberSequence.new(if def.Id == "Default" then 0.55 else 0.25, 1)
 	t.WidthScale = NumberSequence.new(1, 0.2)
 	t.Parent = root
 end
@@ -181,7 +188,7 @@ local function launch(player: Player, run: Run)
 	end
 	setGroup(run.character, Groups.Ragdolls)
 	Ragdoll.set(run.character, true)
-	addTrail(run.root)
+	addTrail(run.root, Upgrades.equippedTrail(player))
 	run.character:SetAttribute("LaunchVelocity", launchVelocity)
 	run.character:SetAttribute("Ragdoll", true)
 end
@@ -242,6 +249,7 @@ local function onGo(player: Player)
 		winVel = nil,
 		lastBone = 0,
 		lastDistPush = 0,
+		zoneSeen = 1,
 		sledLevel = sledLevel,
 		rampLevel = rampLevel,
 		sledId = sledId,
@@ -391,6 +399,12 @@ local function step(dt: number)
 				run.stillTime = 0
 			end
 			airAndBones(player, run, pos, now)
+			-- zone discoveries (distance capped like the final result)
+			local zi = Config.zoneAt(math.min(Track.distance(pos), run.maxDistance))
+			if zi > run.zoneSeen then
+				run.zoneSeen = zi
+				Upgrades.reachZone(player, zi)
+			end
 			if now - run.lastDistPush > 0.25 then
 				run.lastDistPush = now
 				player:SetAttribute("RunDistance", math.floor(Track.distance(pos)))
