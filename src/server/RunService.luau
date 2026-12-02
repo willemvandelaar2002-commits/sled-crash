@@ -82,6 +82,7 @@ local function endRun(player: Player, run: Run)
 	local coins = distanceCoins + run.smashCoins
 	Upgrades.addCoins(player, coins)
 	local newRecord = distance > 0 and Upgrades.submitDistance(player, distance)
+	Upgrades.recordRun(player, distance, run.smashes)
 	run.state = "Result"
 	setState(player, "Result")
 	Net.event("RunResult"):FireClient(player, {
@@ -155,6 +156,10 @@ local function onGo(player: Player)
 	end
 	local state = player:GetAttribute("RunState")
 	if state ~= nil and state ~= "Idle" then
+		return
+	end
+	if not Upgrades.isLoaded(player) then
+		Net.event("Notice"):FireClient(player, "Loading your save...")
 		return
 	end
 	local character = player.Character

@@ -194,6 +194,27 @@ function RunUI.start()
 		end)
 	end)
 
+	-- Saving off (load failed or another server owns the profile): say so plainly.
+	local saveOff = make("Frame", {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -14, 0, 138),
+		Size = UDim2.fromOffset(220, 40),
+		Visible = false,
+		Parent = gui,
+	})
+	Style.panel(saveOff, Style.Colors.Red)
+	bold(saveOff, {
+		Position = UDim2.fromOffset(8, 6),
+		Size = UDim2.new(1, -16, 1, -12),
+		Text = "Saving is off - rejoin",
+		ZIndex = 4,
+	}, 2)
+	local function onSaveOff()
+		saveOff.Visible = player:GetAttribute("SaveOff") == true
+	end
+	player:GetAttributeChangedSignal("SaveOff"):Connect(onSaveOff)
+	onSaveOff()
+
 	------------------------------------------------------------------ GO
 	local goHolder = make("Frame", {
 		Name = "GoHolder",
