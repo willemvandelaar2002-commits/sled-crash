@@ -1,0 +1,264 @@
+--!strict
+-- Run lifecycle (server-authoritative). Not Roblox's RunService: that one is
+-- required below as `Engine`.
+--
+--   Idle --Go--> Sledding --root in LaunchZone--> Flying --stopped / 15 s--> Result --3 s--> respawn, Idle
+--
+-- Player attribute RunState carries the state to the client UI.
+-- Character attribute Ragdoll = true tells the owning client to go limp
+-- (it usually already did, the moment it crossed the lip itself).
+
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Engine = game:GetService("RunService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Track = require(ReplicatedStorage.Shared.Track)
+local Groups = require(ReplicatedStorage.Shared.Groups)
+local Ragdoll = require(ReplicatedStorage.Shared.Ragdoll)
+local Net = require(ReplicatedStorage.Shared.Net)
+local World = require(script.Parent.World)
+local SledController = require(script.Parent.SledController)
+local Breakables = require(script.Parent.Breakables)
+local Upgrades = require(script.Parent.Upgrades)
+
+type Run = {
+	state: string,
+	character: Model,
+	root: BasePart,
+	sled: BasePart?,
+	startedAt: number,
+	launchedAt: number,
+	lastRoot: Vector3,
+	lastSled: Vector3?,
+	stillTime: number,
+	smashes: number,
+	smashCoins: number,
+	sledLevel: number,
+	rampLevel: number,
+	maxDistance: number,
+	ended: boolean,
+}
+
+local RunService = {}
+local runs: { [Player]: Run } = {}
+local lastGo: { [Player]: number } = {}
+
+local function setState(player: Player, state: string)
+	player:SetAttribute("RunState", state)
+end
+
+-- Rough upper bound for how far these upgrade levels can fly + tumble.
+local function maxDistanceFor(sledLevel: number, rampLevel: number): number
+	local v = Config.topSpeed(sledLevel)
+	local lv = Config.launchVelocity(v, 0, rampLevel)
+	local g = Workspace.Gravity
+	local peak = Track.Lip.Y + (lv.Y * lv.Y) / (2 * g)
+	local airTime = lv.Y / g + math.sqrt(2 * peak / g)
+	return (lv.X * airTime + Config.Distance.SlideAllowance) * Config.Distance.Slack
+end
+
+local function setGroup(character: Model, group: string)
+	character:SetAttribute("Group", group)
+	for _, d in character:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.CollisionGroup = group
+		end
+	end
+end
+
+local function endRun(player: Player, run: Run)
+	if run.ended then
+		return
+	end
+	run.ended = true
+	local raw = if run.state == "Flying" then Track.distance(run.lastRoot) else 0
+	local distance = math.floor(math.min(raw, run.maxDistance))
+	if raw > run.maxDistance then
+		warn(("[SledCrash] %s distance %.0f clamped to %.0f"):format(player.Name, raw, run.maxDistance))
+	end
+	local coins = math.floor(distance * Config.Run.CoinsPerStud) + run.smashCoins
+	Upgrades.addCoins(player, coins)
+	local newRecord = distance > 0 and Upgrades.submitDistance(player, distance)
+	run.state = "Result"
+	setState(player, "Result")
+	Net.event("RunResult"):FireClient(player, {
+		distance = distance,
+		smashes = run.smashes,
+		coins = coins,
+		newRecord = newRecord,
+	})
+	task.delay(Config.Run.ResultTime, function()
+		SledController.remove(run.sled)
+		if runs[player] == run then
+			runs[player] = nil
+		end
+		if player.Parent then
+			setState(player, "Idle")
+			player:LoadCharacter() -- simplest clean un-ragdoll: a fresh body at the top
+		end
+	end)
+end
+
+local function launch(player: Player, run: Run)
+	run.state = "Flying"
+	run.launchedAt = os.clock()
+	setState(player, "Flying")
+	-- Speed as the server sees it, capped at what the Sled level allows.
+	local v = run.root.AssemblyLinearVelocity
+	local speed = math.clamp(v.X, 0, Config.topSpeed(run.sledLevel))
+	local launchVelocity = Config.launchVelocity(speed, v.Z, run.rampLevel)
+	if run.sled then
+		SledController.launch(run.sled, launchVelocity)
+		run.lastSled = run.sled.Position
+	end
+	setGroup(run.character, Groups.Ragdolls)
+	Ragdoll.set(run.character, true)
+	run.character:SetAttribute("LaunchVelocity", launchVelocity)
+	run.character:SetAttribute("Ragdoll", true)
+end
+
+local function onGo(player: Player)
+	local now = os.clock()
+	if now - (lastGo[player] or 0) < 1 then
+		return
+	end
+	lastGo[player] = now
+	if runs[player] then
+		return
+	end
+	local state = player:GetAttribute("RunState")
+	if state ~= nil and state ~= "Idle" then
+		return
+	end
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not (character and humanoid and root) or humanoid.Health <= 0 then
+		return
+	end
+	local sledLevel = Upgrades.level(player, "Sled")
+	local rampLevel = Upgrades.level(player, "Ramp")
+	local sled = SledController.mount(player, character)
+	if not sled then
+		return
+	end
+	local run: Run = {
+		state = "Sledding",
+		character = character,
+		root = root,
+		sled = sled,
+		startedAt = now,
+		launchedAt = 0,
+		lastRoot = root.Position,
+		lastSled = nil,
+		stillTime = 0,
+		smashes = 0,
+		smashCoins = 0,
+		sledLevel = sledLevel,
+		rampLevel = rampLevel,
+		maxDistance = maxDistanceFor(sledLevel, rampLevel),
+		ended = false,
+	}
+	runs[player] = run
+	-- Levels the client should drive with (snapshot at Go).
+	character:SetAttribute("TopSpeed", Config.topSpeed(sledLevel))
+	character:SetAttribute("RampLevel", rampLevel)
+	setState(player, "Sledding")
+	humanoid.Died:Once(function()
+		endRun(player, run)
+	end)
+end
+
+local function step(dt: number)
+	local now = os.clock()
+	for player, run in runs do
+		if run.ended then
+			continue
+		end
+		if not run.root:IsDescendantOf(Workspace) then
+			endRun(player, run) -- character gone (reset, removed)
+			continue
+		end
+		local pos = run.root.Position
+		if run.state == "Sledding" then
+			if World.inLaunchZone(pos) or pos.X > Track.Lip.X + 2 then
+				launch(player, run)
+			elseif now - run.startedAt > Config.Run.MaxSledTime or pos.Y < Config.World.FallY then
+				endRun(player, run)
+				continue
+			end
+			run.lastRoot = pos
+		elseif run.state == "Flying" then
+			-- Smashes: the body's path and the loose sled's path this frame.
+			local c, n = Breakables.sweep(run.lastRoot, pos, dt)
+			local sled = run.sled
+			if sled and run.lastSled then
+				local c2, n2 = Breakables.sweep(run.lastSled, sled.Position, dt)
+				c += c2
+				n += n2
+				run.lastSled = sled.Position
+			end
+			run.smashCoins += c
+			run.smashes += n
+
+			-- Stopped? Use position change (replicated positions arrive in bursts, so
+			-- single zero-movement frames are normal; 1.5 s of them is not).
+			local speed = (pos - run.lastRoot).Magnitude / math.max(dt, 1e-3)
+			run.lastRoot = pos
+			local flight = now - run.launchedAt
+			if speed < Config.Run.StillSpeed and flight > 0.5 then
+				run.stillTime += dt
+			else
+				run.stillTime = 0
+			end
+			if run.stillTime >= Config.Run.StillTime or flight >= Config.Run.MaxFlightTime or pos.Y < Config.World.FallY then
+				endRun(player, run)
+			end
+		end
+	end
+end
+
+local function onCharacter(player: Player, character: Model)
+	character:WaitForChild("HumanoidRootPart")
+	character:WaitForChild("Humanoid")
+	Ragdoll.build(character)
+	setGroup(character, Groups.Players)
+	character.DescendantAdded:Connect(function(d)
+		if d:IsA("BasePart") then
+			d.CollisionGroup = (character:GetAttribute("Group") :: string?) or Groups.Players -- accessories that load late
+		end
+	end)
+	if player:GetAttribute("RunState") == nil then
+		setState(player, "Idle")
+	end
+end
+
+function RunService.start()
+	local function added(player: Player)
+		player.CharacterAdded:Connect(function(c)
+			onCharacter(player, c)
+		end)
+		if player.Character then
+			onCharacter(player, player.Character)
+		end
+		setState(player, "Idle")
+	end
+	Players.PlayerAdded:Connect(added)
+	for _, p in Players:GetPlayers() do
+		added(p)
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		local run = runs[player]
+		if run then
+			SledController.remove(run.sled)
+		end
+		runs[player] = nil
+		lastGo[player] = nil
+	end)
+	Net.event("Go").OnServerEvent:Connect(onGo)
+	Engine.Heartbeat:Connect(step)
+end
+
+return RunService

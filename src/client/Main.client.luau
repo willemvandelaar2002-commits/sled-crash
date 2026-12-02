@@ -1,0 +1,6 @@
+--!strict
+-- Sled Crash client entry point.
+
+require(script.Parent.SledClient).start()
+require(script.Parent.RunUI).start()
+require(script.Parent.UpgradeUI).start()

@@ -1,0 +1,104 @@
+--!strict
+-- Every tunable number in Sled Crash. Change values here, press Play, feel it.
+-- Speeds are studs/second, times are seconds.
+
+local Config = {}
+
+-- The track (built by server/World). The run goes along +X; +Z is the player's right.
+Config.World = {
+	SlopeLength = 400, -- along the slope surface
+	SlopeAngle = 25, -- degrees down
+	SlopeWidth = 60,
+	RunoutLength = 20, -- short flat between slope and kicker (softens the bump)
+	RunoutY = 20, -- height of that flat; the slope top is computed from it
+	KickerLength = 30,
+	KickerAngle = 22, -- degrees up
+	FieldLength = 1500, -- flat snowfield after the lip, at Y = 0
+	FieldWidth = 400,
+	PlatformLength = 24, -- start platform at the top
+	BankHeight = 6, -- snowbanks along the slope edges
+	SignEvery = 50, -- distance signs on the snowfield
+	FallY = -60, -- below this the run ends (flew off the end of the world)
+}
+
+-- Sled ride (driven on the owning client, see client/SledClient).
+Config.Sled = {
+	BaseTopSpeed = 110,
+	StartSpeed = 25,
+	Accel = 45, -- speed gained per second until top speed
+	SteerSpeed = 28, -- sideways speed at full A/D
+	EdgeMargin = 5, -- steering stops this far from the slope edge
+	SeatOffset = 2.4, -- HumanoidRootPart height above the sled's centre
+	MaxForce = 1e6,
+	Size = Vector3.new(6, 0.8, 3),
+}
+
+-- Launch at the ramp lip.
+Config.Launch = {
+	Forward = 1.5, -- launch forward speed = sled speed x this x Ramp multiplier
+	Up = 0.8, -- launch up speed = sled speed x this x Ramp multiplier
+	Spin = 6, -- random tumble (rad/s) so no two crashes look the same
+	SledShare = 0.75, -- the empty sled gets this share of the launch
+}
+
+-- Run end and scoring.
+Config.Run = {
+	StillSpeed = 1, -- "stopped" below this speed...
+	StillTime = 1.5, -- ...for this long
+	MaxFlightTime = 15,
+	MaxSledTime = 30, -- safety: never reached the ramp
+	ResultTime = 3, -- result panel, then respawn
+	CoinsPerStud = 1,
+}
+
+-- Anti-exploit: the server clamps distance to what the upgrades can reach.
+Config.Distance = {
+	SlideAllowance = 300, -- tumbling after landing
+	Slack = 1.5,
+}
+
+-- Breakables on the snowfield.
+Config.Breakables = {
+	Count = 30,
+	RespawnTime = 20,
+	MinSpacing = 18,
+	FirstX = 40, -- studs past the lip
+	LastX = 1300,
+	SpreadZ = 45,
+	HitMargin = 2.5, -- extra reach around the runner/sled
+	Impulse = 60, -- outward speed of the pieces
+	Seed = 7,
+	Kinds = {
+		Snowman = { Coins = 10, Weight = 14, Radius = 3.5 },
+		Present = { Coins = 25, Weight = 10, Radius = 3.5 },
+		Tree = { Coins = 50, Weight = 6, Radius = 4 },
+	},
+}
+
+-- Upgrades. Price = floor(BasePrice x PriceGrowth ^ level).
+Config.PriceGrowth = 1.6
+Config.Upgrades = {
+	Sled = { BasePrice = 50, Step = 0.08, MaxLevel = 30, Label = "Sled", Blurb = "+8% top speed" },
+	Ramp = { BasePrice = 75, Step = 0.10, MaxLevel = 30, Label = "Ramp", Blurb = "+10% launch" },
+}
+
+function Config.price(name: string, level: number): number
+	local u = Config.Upgrades[name]
+	return math.floor(u.BasePrice * Config.PriceGrowth ^ level)
+end
+
+function Config.multiplier(name: string, level: number): number
+	return 1 + Config.Upgrades[name].Step * level
+end
+
+function Config.topSpeed(sledLevel: number): number
+	return Config.Sled.BaseTopSpeed * Config.multiplier("Sled", sledLevel)
+end
+
+-- Launch velocity from the sled's current speed and sideways speed.
+function Config.launchVelocity(speed: number, sideways: number, rampLevel: number): Vector3
+	local m = Config.multiplier("Ramp", rampLevel)
+	return Vector3.new(speed * Config.Launch.Forward * m, speed * Config.Launch.Up * m, sideways)
+end
+
+return Config
