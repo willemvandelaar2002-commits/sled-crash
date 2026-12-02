@@ -16,6 +16,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Style = require(ReplicatedStorage.Shared.Kit.Style)
 local Track = require(ReplicatedStorage.Shared.Track)
 local RunUI = require(script.Parent.RunUI)
+local SledClient = require(script.Parent.SledClient)
 
 local player = Players.LocalPlayer
 local J = Config.Juice
@@ -218,6 +219,21 @@ function Juice.start()
 		elseif state == "Sledding" or state == "Idle" then
 			launchedFx = false
 		end
+	end)
+
+	-- Boost pad: a smaller punch + whoosh.
+	SledClient.Boosted:Connect(function()
+		local c = Workspace.CurrentCamera
+		c.FieldOfView = math.min(J.LaunchFov, c.FieldOfView + 12)
+		flash.BackgroundTransparency = 0.75
+		TweenService:Create(flash, TweenInfo.new(0.25, Enum.EasingStyle.Quad), { BackgroundTransparency = 1 }):Play()
+		RunUI.play("Launch", 0.35)
+		Juice.shake(0.015)
+	end)
+
+	-- Bone breaks: a sharp shake.
+	Net.event("Bone").OnClientEvent:Connect(function()
+		Juice.shake(0.06)
 	end)
 
 	-- Smash bursts.

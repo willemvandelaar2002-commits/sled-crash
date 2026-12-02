@@ -15,6 +15,7 @@ local Engine = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Track = require(ReplicatedStorage.Shared.Track)
+local Course = require(ReplicatedStorage.Shared.Course)
 local Groups = require(ReplicatedStorage.Shared.Groups)
 local Ragdoll = require(ReplicatedStorage.Shared.Ragdoll)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -38,6 +39,16 @@ type Run = {
 	smashes: number,
 	smashCoins: number,
 	kinds: { [string]: number },
+	coinsTaken: { [number]: boolean },
+	pickupCoins: number,
+	airStart: number?,
+	airTime: number,
+	airCoins: number,
+	bones: { string },
+	boneCoins: number,
+	lastVel: number,
+	lastBone: number,
+	lastDistPush: number,
 	sledLevel: number,
 	rampLevel: number,
 	sledId: string,
@@ -52,11 +63,14 @@ local lastGo: { [Player]: number } = {}
 
 local function setState(player: Player, state: string)
 	player:SetAttribute("RunState", state)
+	if state == "Idle" or state == "Sledding" then
+		player:SetAttribute("RunDistance", if state == "Idle" then nil else 0) -- SLIDING NOW list
+	end
 end
 
 -- Rough upper bound for how far these upgrade levels can fly + tumble.
 local function maxDistanceFor(sledLevel: number, rampLevel: number, sledId: string, glideLevel: number): number
-	local v = Config.topSpeed(sledLevel, sledId)
+	local v = Config.topSpeed(sledLevel, sledId) * (1 + 2 * Config.Course.BoostAmount) -- boost pads
 	local lv = Config.launchVelocity(v, 0, rampLevel, sledId)
 	local g = Workspace.Gravity * (1 - Config.glide(glideLevel)) -- the glider lowers gravity in flight
 	local peak = Track.Lip.Y + (lv.Y * lv.Y) / (2 * g)
@@ -84,7 +98,17 @@ local function endRun(player: Player, run: Run)
 		warn(("[SledCrash] %s distance %.0f clamped to %.0f"):format(player.Name, raw, run.maxDistance))
 	end
 	local distanceCoins = math.floor(distance * Config.Run.CoinsPerStud)
-	local coins = distanceCoins + run.smashCoins
+	-- an unfinished air time counts when the run ends mid-air
+	if run.airStart then
+		local dur = os.clock() - run.airStart
+		if dur >= Config.Air.Min then
+			run.airTime += dur
+			run.airCoins += math.floor(dur * Config.Air.CoinsPerSecond)
+		end
+		run.airStart = nil
+	end
+	run.kinds.Bones = #run.bones
+	local coins = distanceCoins + run.smashCoins + run.pickupCoins + run.airCoins + run.boneCoins
 	Upgrades.addCoins(player, coins)
 	local newRecord = distance > 0 and Upgrades.submitDistance(player, distance)
 	Upgrades.recordRun(player, distance, run.smashes)
@@ -100,6 +124,11 @@ local function endRun(player: Player, run: Run)
 		smashes = run.smashes,
 		distanceCoins = distanceCoins,
 		smashCoins = run.smashCoins,
+		pickupCoins = run.pickupCoins,
+		airTime = run.airTime,
+		airCoins = run.airCoins,
+		bones = run.bones,
+		boneCoins = run.boneCoins,
 		coins = coins,
 		newRecord = newRecord,
 	})
@@ -142,7 +171,7 @@ local function launch(player: Player, run: Run)
 	setState(player, "Flying")
 	-- Speed as the server sees it, capped at what the Sled level allows.
 	local v = run.root.AssemblyLinearVelocity
-	local speed = math.clamp(v.X, 0, Config.topSpeed(run.sledLevel, run.sledId))
+	local speed = math.clamp(v.X, 0, Config.topSpeed(run.sledLevel, run.sledId) * (1 + 2 * Config.Course.BoostAmount))
 	local launchVelocity = Config.launchVelocity(speed, v.Z, run.rampLevel, run.sledId)
 	if run.sled then
 		SledController.launch(run.sled, launchVelocity)
@@ -199,6 +228,16 @@ local function onGo(player: Player)
 		smashes = 0,
 		smashCoins = 0,
 		kinds = {},
+		coinsTaken = {},
+		pickupCoins = 0,
+		airStart = nil,
+		airTime = 0,
+		airCoins = 0,
+		bones = {},
+		boneCoins = 0,
+		lastVel = 0,
+		lastBone = 0,
+		lastDistPush = 0,
 		sledLevel = sledLevel,
 		rampLevel = rampLevel,
 		sledId = sledId,
@@ -218,6 +257,61 @@ local function onGo(player: Player)
 	end)
 end
 
+local function segmentDistance(a: Vector3, b: Vector3, c: Vector3): number
+	local ab = b - a
+	local len2 = ab:Dot(ab)
+	if len2 < 1e-6 then
+		return (c - a).Magnitude
+	end
+	local t = math.clamp((c - a):Dot(ab) / len2, 0, 1)
+	return (a + ab * t - c).Magnitude
+end
+
+local groundParams = RaycastParams.new()
+groundParams.FilterType = Enum.RaycastFilterType.Include
+
+-- Air time (no ground under the body) and bone breaks (hard impacts near the ground).
+local function airAndBones(player: Player, run: Run, pos: Vector3, now: number)
+	local map = Workspace:FindFirstChild("Map")
+	if map then
+		groundParams.FilterDescendantsInstances = { map }
+	end
+	local hit = Workspace:Raycast(pos, Vector3.new(0, -(Config.Air.GroundCheck + 2), 0), groundParams)
+	if not hit and not run.airStart then
+		run.airStart = now
+	elseif hit and run.airStart then
+		local dur = now - run.airStart
+		run.airStart = nil
+		if dur >= Config.Air.Min then
+			local coins = math.floor(dur * Config.Air.CoinsPerSecond)
+			run.airTime += dur
+			run.airCoins += coins
+			Net.event("AirTime"):FireClient(player, { seconds = dur, coins = coins })
+		end
+	end
+	local vel = run.root.AssemblyLinearVelocity.Magnitude
+	local drop = run.lastVel - vel
+	run.lastVel = vel
+	if drop > Config.Bones.ImpactSpeedDrop and now - run.lastBone > Config.Bones.Cooldown and now - run.launchedAt > 0.3 then
+		local near = hit or Workspace:Raycast(pos, Vector3.new(0, -8, 0), groundParams)
+		if near then
+			run.lastBone = now
+			local left = {}
+			for _, b in Config.Bones.List do
+				if not table.find(run.bones, b.Name) then
+					table.insert(left, b)
+				end
+			end
+			if #left > 0 then
+				local b = left[math.random(1, #left)]
+				table.insert(run.bones, b.Name)
+				run.boneCoins += b.Coins
+				Net.event("Bone"):FireClient(player, { name = b.Name, coins = b.Coins })
+			end
+		end
+	end
+end
+
 local function step(dt: number)
 	local now = os.clock()
 	for player, run in runs do
@@ -235,6 +329,14 @@ local function step(dt: number)
 			elseif now - run.startedAt > Config.Run.MaxSledTime or pos.Y < Config.World.FallY then
 				endRun(player, run)
 				continue
+			end
+			-- slope coins along the path this frame (paid at run end)
+			for i, c in Course.Coins do
+				if not run.coinsTaken[i] and segmentDistance(run.lastRoot, pos, c) <= Config.Course.CoinRadius then
+					run.coinsTaken[i] = true
+					run.pickupCoins += Config.Course.CoinValue
+					Net.event("Pickup"):FireClient(player, i)
+				end
 			end
 			run.lastRoot = pos
 		elseif run.state == "Flying" then
@@ -263,6 +365,11 @@ local function step(dt: number)
 				run.stillTime += dt
 			else
 				run.stillTime = 0
+			end
+			airAndBones(player, run, pos, now)
+			if now - run.lastDistPush > 0.25 then
+				run.lastDistPush = now
+				player:SetAttribute("RunDistance", math.floor(Track.distance(pos)))
 			end
 			if run.stillTime >= Config.Run.StillTime or flight >= Config.Run.MaxFlightTime or pos.Y < Config.World.FallY then
 				endRun(player, run)

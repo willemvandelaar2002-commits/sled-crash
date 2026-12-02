@@ -53,9 +53,84 @@ Config.Run = {
 
 -- Anti-exploit: the server clamps distance to what the upgrades can reach.
 Config.Distance = {
-	SlideAllowance = 300, -- tumbling after landing
+	SlideAllowance = 600, -- tumbling after landing (the Frozen Lake is slippery)
 	Slack = 1.5,
 }
+
+-- Coin trails on the slope (steer into them) and boost pads.
+-- Trails: from / to = fraction along the slope, z = sideways offset, wave = sideways swing.
+Config.Course = {
+	CoinValue = 2,
+	CoinSpacing = 7,
+	CoinRadius = 3.5, -- pickup reach around the rider
+	Trails = {
+		{ from = 0.06, to = 0.3, z = -14, wave = 6 },
+		{ from = 0.34, to = 0.58, z = 13, wave = 8 },
+		{ from = 0.62, to = 0.9, z = 0, wave = 16 },
+	},
+	-- Boost pads: fraction along the slope, z offset. Touching one adds BoostAmount x top speed
+	-- (above top speed), which then fades by BoostDecay x top speed per second.
+	Pads = {
+		{ t = 0.25, z = 10 },
+		{ t = 0.48, z = -12 },
+		{ t = 0.72, z = 14 },
+		{ t = 0.86, z = -6 },
+	},
+	PadSize = Vector3.new(10, 0.4, 10),
+	BoostAmount = 0.3,
+	BoostDecay = 0.18,
+}
+
+-- Air time: coins per second spent in the air (more than Min seconds at a time).
+Config.Air = {
+	CoinsPerSecond = 25,
+	Min = 0.4,
+	GroundCheck = 4, -- studs below the body that still count as "on the ground"
+}
+
+-- Bone breaks: a hard impact breaks a random bone you haven't broken this run.
+Config.Bones = {
+	ImpactSpeedDrop = 45, -- speed lost in one step (studs/s) that counts as a hard impact
+	Cooldown = 0.3,
+	List = {
+		{ Name = "Skull", Coins = 40 },
+		{ Name = "Jaw", Coins = 20 },
+		{ Name = "Collarbone", Coins = 20 },
+		{ Name = "Left arm", Coins = 15 },
+		{ Name = "Right arm", Coins = 15 },
+		{ Name = "Left wrist", Coins = 10 },
+		{ Name = "Right wrist", Coins = 10 },
+		{ Name = "Ribs", Coins = 30 },
+		{ Name = "Spine", Coins = 40 },
+		{ Name = "Tailbone", Coins = 25 },
+		{ Name = "Pelvis", Coins = 30 },
+		{ Name = "Left femur", Coins = 25 },
+		{ Name = "Right femur", Coins = 25 },
+		{ Name = "Left knee", Coins = 15 },
+		{ Name = "Right knee", Coins = 15 },
+		{ Name = "Left ankle", Coins = 10 },
+		{ Name = "Right ankle", Coins = 10 },
+		{ Name = "Nose", Coins = 10 },
+	},
+}
+
+-- Zones on the snowfield (From = studs past the lip). Friction < 1 = slippery.
+Config.Zones = {
+	{ Name = "Snowfield", From = 0, Material = Enum.Material.Snow, Color = Color3.fromRGB(240, 246, 255), Friction = 0.6 },
+	{ Name = "Frozen Lake", From = 450, Material = Enum.Material.Ice, Color = Color3.fromRGB(175, 220, 255), Friction = 0.03 },
+	{ Name = "Igloo Village", From = 950, Material = Enum.Material.Snow, Color = Color3.fromRGB(236, 242, 255), Friction = 0.6 },
+	{ Name = "Ice Canyon", From = 1550, Material = Enum.Material.Glacier, Color = Color3.fromRGB(200, 230, 255), Friction = 0.3 },
+}
+
+function Config.zoneAt(distance: number): (number, any)
+	local index = 1
+	for i, z in Config.Zones do
+		if distance >= z.From then
+			index = i
+		end
+	end
+	return index, Config.Zones[index]
+end
 
 -- Breakables on the snowfield.
 Config.Breakables = {
@@ -119,6 +194,7 @@ Config.Quests = {
 		{ Id = "Smash", Text = "Smash %d things", Goals = { 10, 20 }, Reward = 200 },
 		{ Id = "Presents", Text = "Smash %d presents", Goals = { 5, 10 }, Reward = 200 },
 		{ Id = "Gold", Text = "Smash %d gold present", Goals = { 1 }, Reward = 400, MinBest = 600 },
+		{ Id = "Bones", Text = "Break %d bones", Goals = { 10, 25 }, Reward = 200 },
 	},
 }
 

@@ -9,6 +9,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Track = require(ReplicatedStorage.Shared.Track)
 local Groups = require(ReplicatedStorage.Shared.Groups)
 local Models = require(ReplicatedStorage.Shared.Models)
+local Course = require(ReplicatedStorage.Shared.Course)
 local Lighting = game:GetService("Lighting")
 
 local W = Config.World
@@ -34,6 +35,15 @@ local function part(props: { [string]: any }): Part
 	end
 	p.Parent = props.Parent or map
 	return p
+end
+
+-- Height of the ground (parts or terrain) at x, z; 0 if nothing is there.
+local function surfaceAt(x: number, z: number): Vector3
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { Workspace.Terrain, map:FindFirstChild("Snowfield") or map }
+	local hit = Workspace:Raycast(Vector3.new(x, 600, z), Vector3.new(0, -700, 0), params)
+	return Vector3.new(x, if hit then hit.Position.Y else 0, z)
 end
 
 -- A slab whose TOP surface runs along the line a -> b (both at Z = zOffset).
@@ -147,21 +157,29 @@ local function buildTrack()
 end
 
 local function buildField()
-	-- Ground under everything, top at Y = 0 (split: parts max 2048 studs per axis).
-	local startX = -W.PlatformLength - 40
-	local endX = Track.FieldEndX
-	local chunk = 1000
-	local x = startX
-	while x < endX do
-		local len = math.min(chunk, endX - x)
-		part({
-			Name = "Snowfield",
-			Size = Vector3.new(len, THICK, W.FieldWidth),
-			Position = Vector3.new(x + len / 2, -THICK / 2, 0),
-			Material = Enum.Material.Snow,
-			Color = SNOW,
-		})
-		x += len
+	-- Ground under everything, top at Y = 0: plain snow up to the lip, then one
+	-- part per zone (own material, colour and friction; parts max 2048 studs).
+	local function ground(name: string, x0: number, x1: number, material: Enum.Material, color: Color3, friction: number)
+		local x = x0
+		while x < x1 do
+			local len = math.min(1000, x1 - x)
+			part({
+				Name = name,
+				Size = Vector3.new(len, THICK, W.FieldWidth),
+				Position = Vector3.new(x + len / 2, -THICK / 2, 0),
+				Material = material,
+				Color = color,
+				CustomPhysicalProperties = PhysicalProperties.new(0.9, friction, 0.1, 100, 1),
+			})
+			x += len
+		end
+	end
+	ground("Snowfield", -W.PlatformLength - 40, Track.Lip.X, Enum.Material.Snow, SNOW, 0.6)
+	for i, z in Config.Zones do
+		local x0 = Track.Lip.X + z.From
+		local nextZone = Config.Zones[i + 1]
+		local x1 = if nextZone then Track.Lip.X + nextZone.From else Track.FieldEndX
+		ground("Zone_" .. z.Name, x0, x1, z.Material, z.Color, z.Friction)
 	end
 
 	-- Distance lines + signs every SignEvery studs past the lip.
@@ -277,12 +295,125 @@ local function decorate()
 	local function plant(x0: number, x1: number, z0: number, z1: number, count: number, scale0: number, scale1: number)
 		for _ = 1, count do
 			local side = if rng:NextNumber() < 0.5 then -1 else 1
-			local pos = Vector3.new(rng:NextNumber(x0, x1), 0, side * rng:NextNumber(z0, z1))
-			Models.pine(scenery, pos, rng:NextNumber(scale0, scale1), rng)
+			local pos = surfaceAt(rng:NextNumber(x0, x1), side * rng:NextNumber(z0, z1))
+			Models.pine(scenery, pos - Vector3.new(0, 0.5, 0), rng:NextNumber(scale0, scale1), rng)
 		end
 	end
 	plant(-W.PlatformLength - 30, Track.Lip.X, W.SlopeWidth / 2 + 12, W.FieldWidth / 2 - 10, 60, 1.1, 2)
 	plant(Track.Lip.X + 20, Track.FieldEndX - 20, W.FieldWidth * 0.3 + 18, W.FieldWidth / 2 - 8, 80, 0.9, 1.6)
+end
+
+-- Boost pads on the slope (Course.Pads): yellow pad with two chevrons pointing downhill.
+local function buildPads()
+	local pads = Instance.new("Folder")
+	pads.Name = "BoostPads"
+	pads.Parent = map
+	local size = Config.Course.PadSize
+	for _, cf in Course.Pads do
+		part({ Name = "Pad", Size = size, CFrame = cf, Color = GOLD, Material = Enum.Material.Neon, CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 0.15, Parent = pads })
+		for k = -1, 1, 2 do
+			for _, side in { -1, 1 } do
+				-- one arm of a ">" chevron
+				local arm = cf * CFrame.new(k * 2.2 - 0.6, size.Y / 2 + 0.05, side * 1.7) * CFrame.Angles(0, side * math.rad(40), 0)
+				part({ Name = "Chevron", Size = Vector3.new(4.4, 0.12, 0.9), CFrame = arm, Color = Color3.fromRGB(255, 120, 30), Material = Enum.Material.Neon, CanCollide = false, CanQuery = false, CanTouch = false, Parent = pads })
+			end
+		end
+	end
+end
+
+-- Zone gates, igloos, ice canyon, crystals, rocks.
+local function buildZones()
+	local zones = Instance.new("Folder")
+	zones.Name = "Zones"
+	zones.Parent = map
+	local rng = Random.new(23)
+	local function zoneRange(name: string): (number, number)
+		for i, z in Config.Zones do
+			if z.Name == name then
+				local nextZone = Config.Zones[i + 1]
+				return Track.Lip.X + z.From, if nextZone then Track.Lip.X + nextZone.From else Track.FieldEndX
+			end
+		end
+		return 0, 0
+	end
+	-- a gate at the start of every zone after the first
+	for i, z in Config.Zones do
+		if i > 1 then
+			Models.startArch(zones, Vector3.new(Track.Lip.X + z.From, 0, 0), 130, string.upper(z.Name), false)
+		end
+	end
+	local side = function(): number
+		return if rng:NextNumber() < 0.5 then -1 else 1
+	end
+	-- Frozen Lake: ice crystals along the shore
+	local a, b = zoneRange("Frozen Lake")
+	for _ = 1, 26 do
+		Models.iceCrystals(zones, Vector3.new(rng:NextNumber(a, b), 0, side() * rng:NextNumber(60, 120)), rng:NextNumber(3, 6), rng)
+	end
+	-- Igloo Village: igloos on both sides, doors facing the run
+	a, b = zoneRange("Igloo Village")
+	local x = a + 40
+	while x < b - 20 do
+		for _, sgn in { -1, 1 } do
+			if rng:NextNumber() < 0.8 then
+				local z = sgn * rng:NextNumber(62, 120)
+				Models.igloo(zones, Vector3.new(x + rng:NextNumber(-15, 15), 0, z), rng:NextNumber(14, 22), Vector3.new(0, 0, -sgn))
+			end
+		end
+		x += 70
+	end
+	-- Ice Canyon: tall glacier walls and ice arches over the run
+	a, b = zoneRange("Ice Canyon")
+	x = a
+	while x < b do
+		for _, sgn in { -1, 1 } do
+			local h = rng:NextNumber(35, 80)
+			local w = rng:NextNumber(30, 55)
+			part({
+				Name = "CanyonWall",
+				Size = Vector3.new(rng:NextNumber(40, 70), h, w),
+				CFrame = CFrame.new(x, h / 2 - 2, sgn * (80 + w / 2)) * CFrame.Angles(0, rng:NextNumber(-0.25, 0.25), 0),
+				Material = Enum.Material.Glacier,
+				Color = Color3.fromRGB(170, 215, 245):Lerp(Color3.fromRGB(210, 235, 255), rng:NextNumber()),
+				Parent = zones,
+			})
+		end
+		x += 50
+	end
+	for ax = a + 150, b - 100, 300 do
+		Models.iceArch(zones, Vector3.new(ax, 0, 0), 55)
+	end
+	-- rocks scattered along the whole field edge
+	for _ = 1, 40 do
+		Models.rock(zones, surfaceAt(rng:NextNumber(Track.Lip.X, Track.FieldEndX), side() * rng:NextNumber(55, 190)), rng:NextNumber(4, 9), rng)
+	end
+end
+
+-- Snowy terrain hills around the course (Roblox Terrain: smooth, cheap to render).
+local function buildTerrain()
+	local terrain = Workspace.Terrain
+	local rng = Random.new(5)
+	local function hill(x: number, z: number, r: number, height: number)
+		terrain:FillBall(Vector3.new(x, height - r, z), r, Enum.Material.Snow)
+	end
+	-- beside the mountain (a valley around the slope)
+	for x = -40, Track.Lip.X, 70 do
+		for _, sgn in { -1, 1 } do
+			local r = rng:NextNumber(55, 90)
+			local t = math.clamp(1 - x / Track.Lip.X, 0, 1)
+			hill(x, sgn * (r + 45), r, 25 + 140 * t * rng:NextNumber(0.6, 1))
+		end
+	end
+	-- rolling hills beyond the field edges, and mountains past the end
+	for x = Track.Lip.X, Track.FieldEndX + 200, 110 do
+		for _, sgn in { -1, 1 } do
+			local r = rng:NextNumber(70, 130)
+			hill(x + rng:NextNumber(-30, 30), sgn * (W.FieldWidth / 2 + r * 0.55), r, rng:NextNumber(30, 70))
+		end
+	end
+	for z = -300, 300, 120 do
+		hill(Track.FieldEndX + 180, z, rng:NextNumber(120, 180), rng:NextNumber(110, 180))
+	end
 end
 
 local function lighting()
@@ -324,7 +455,10 @@ function World.build()
 	registerGroups()
 	buildTrack()
 	buildField()
+	buildTerrain() -- first: trees and rocks are placed on its surface
 	decorate()
+	buildPads()
+	buildZones()
 	lighting()
 	World.LaunchZone = map:FindFirstChild("LaunchZone") :: Part
 end

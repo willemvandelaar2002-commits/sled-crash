@@ -117,6 +117,8 @@ function Quests.onRun(player: Player, distance: number, smashes: number, kinds: 
 			gain = presents
 		elseif q.Id == "Gold" then
 			gain = kinds.GoldPresent or 0
+		elseif q.Id == "Bones" then
+			gain = kinds.Bones or 0
 		end
 		if q.Id == "Flight" then
 			q.Progress = math.min(q.Goal, math.max(q.Progress, math.floor(distance)))
