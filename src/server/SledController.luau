@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Track = require(ReplicatedStorage.Shared.Track)
 local Groups = require(ReplicatedStorage.Shared.Groups)
+local Models = require(script.Parent.Models)
 
 local SledController = {}
 
@@ -26,12 +27,12 @@ function SledController.mount(player: Player, character: Model): BasePart?
 	local sled = Instance.new("Part")
 	sled.Name = player.Name .. "_Sled"
 	sled.Size = Config.Sled.Size
-	sled.Color = Color3.fromRGB(210, 40, 40)
-	sled.Material = Enum.Material.SmoothPlastic
+	sled.Transparency = 1 -- invisible physics base; Models.dressSled adds the wooden sled
 	sled.CollisionGroup = Groups.Sleds
 	-- No friction: speed comes from the client's LinearVelocity, not from grip.
 	sled.CustomPhysicalProperties = PhysicalProperties.new(0.7, 0, 0, 100, 1)
 	sled.CFrame = CFrame.new(Track.SledStart)
+	Models.dressSled(sled, Color3.fromRGB(205, 60, 50))
 
 	-- One attachment for the client's movers. Axis = Z: AlignOrientation keeps the
 	-- sled's sideways axis level with world Z, so it can pitch with the slope but not yaw or roll.

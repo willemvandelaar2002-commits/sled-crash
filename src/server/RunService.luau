@@ -78,7 +78,8 @@ local function endRun(player: Player, run: Run)
 	if raw > run.maxDistance then
 		warn(("[SledCrash] %s distance %.0f clamped to %.0f"):format(player.Name, raw, run.maxDistance))
 	end
-	local coins = math.floor(distance * Config.Run.CoinsPerStud) + run.smashCoins
+	local distanceCoins = math.floor(distance * Config.Run.CoinsPerStud)
+	local coins = distanceCoins + run.smashCoins
 	Upgrades.addCoins(player, coins)
 	local newRecord = distance > 0 and Upgrades.submitDistance(player, distance)
 	run.state = "Result"
@@ -86,6 +87,8 @@ local function endRun(player: Player, run: Run)
 	Net.event("RunResult"):FireClient(player, {
 		distance = distance,
 		smashes = run.smashes,
+		distanceCoins = distanceCoins,
+		smashCoins = run.smashCoins,
 		coins = coins,
 		newRecord = newRecord,
 	})
@@ -192,16 +195,19 @@ local function step(dt: number)
 			run.lastRoot = pos
 		elseif run.state == "Flying" then
 			-- Smashes: the body's path and the loose sled's path this frame.
-			local c, n = Breakables.sweep(run.lastRoot, pos, dt)
+			local hits = Breakables.sweep(run.lastRoot, pos, dt)
 			local sled = run.sled
 			if sled and run.lastSled then
-				local c2, n2 = Breakables.sweep(run.lastSled, sled.Position, dt)
-				c += c2
-				n += n2
+				for _, h in Breakables.sweep(run.lastSled, sled.Position, dt) do
+					table.insert(hits, h)
+				end
 				run.lastSled = sled.Position
 			end
-			run.smashCoins += c
-			run.smashes += n
+			for _, h in hits do
+				run.smashCoins += h.coins
+				run.smashes += 1
+				Net.event("Smashed"):FireClient(player, h)
+			end
 
 			-- Stopped? Use position change (replicated positions arrive in bursts, so
 			-- single zero-movement frames are normal; 1.5 s of them is not).

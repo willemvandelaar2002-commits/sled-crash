@@ -5,6 +5,7 @@
 --   Buy        client -> server : upgradeName ("Sled" | "Ramp")
 --   RunResult  server -> client : { distance, smashes, coins, newRecord }
 --   Notice     server -> client : text (e.g. "Not enough coins")
+--   Smashed    server -> client : { kind, coins, position } — you smashed something (pop-up + sound)
 --
 -- Steering has no remote: the client owns its character + sled physics, so it
 -- steers locally (Roblox: movers added by the server to a player's character
@@ -14,7 +15,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local NAMES = { "Go", "Buy", "RunResult", "Notice" }
+local NAMES = { "Go", "Buy", "RunResult", "Notice", "Smashed" }
 
 local folder: Instance
 if RunService:IsServer() then

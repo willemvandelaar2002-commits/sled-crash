@@ -4,3 +4,4 @@
 require(script.Parent.SledClient).start()
 require(script.Parent.RunUI).start()
 require(script.Parent.UpgradeUI).start()
+require(script.Parent.Ambience).start()
