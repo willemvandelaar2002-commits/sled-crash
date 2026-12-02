@@ -1,7 +1,7 @@
 # Sled Crash
 
-Ragdoll sled prototype. One question: is crashing fun?
-No saving, no monetization, plain UI.
+Ragdoll sled game. Sled down, launch off the kicker, ragdoll across the
+snowfield, smash things, earn coins, upgrade. No monetization yet.
 
 ```
 rojo serve --port 34874
@@ -28,7 +28,12 @@ the 1500-stud snowfield → distance + smashes → coins → upgrade Sled / Ramp
 | `src/server/RunService.luau` | run lifecycle, distance clamp, coins, respawn |
 | `src/server/SledController.luau` | create / weld / detach the sled |
 | `src/server/Breakables.luau` | snowmen, presents, trees: smash + respawn |
-| `src/server/Upgrades.luau` | leaderstats, server-checked purchases |
+| `src/server/Upgrades.luau` | player progress on the saved profile: coins, best, levels, stats; purchases |
+| `src/server/Kit/DataService.luau` | saving (from Crush It's kit): session lock, retries, autosave, BindToClose |
+| `src/server/Models.luau` | part-built sled, snowman, present, Christmas tree, pines, arch, flags |
+| `src/shared/Kit/Style.luau` | Crush It's UI kit (panels, buttons, bold text) |
+| `src/client/Juice.luau` | FOV, speed lines, launch punch, impact shake, smash bursts |
+| `src/client/Ambience.luau` | snowfall |
 | `src/client/SledClient.luau` | drives the sled, steering, local launch + ragdoll |
 | `src/client/RunUI.luau`, `UpgradeUI.luau` | GO, distance, result, upgrade panel |
 
@@ -39,3 +44,16 @@ The server owns run state, coins, upgrades, smashes and the final distance
 and `Buy`. A player's character (and the sled welded to it) is simulated by
 that player's client, so the sled's movers, steering and the ragdoll state
 change run there.
+
+## Saving
+
+`Upgrades.luau` is the only code that changes player data; the profile in
+`Kit/DataService` is the source of truth (store `SledCrash_v1`, key
+`player_<UserId>`, `Schema = 1`). A session that can't load or loses its lock
+gets `SaveOff = true`: it never writes, and the HUD says "Saving is off".
+
+Studio plays on an in-memory test save by default, so testing never touches
+live data. Set the ServerStorage attribute `RealData = true` to test the real
+DataStore (the place must be published, with Studio API access on).
+
+Before any release that changes data code: snapshot the DataStore first.
