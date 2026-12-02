@@ -123,8 +123,8 @@ local function setBodyPhysics(s: State, friction: number, elasticity: number)
 			if s.original[d] == nil then
 				s.original[d] = d.CustomPhysicalProperties or PhysicalProperties.new(d.Material)
 			end
-			-- heavy weights so the body's values win over the ground's
-			d.CustomPhysicalProperties = PhysicalProperties.new(0.7, friction, elasticity, 1000, 1000)
+			-- max weights (100) so the body's values win over the ground (weight 10)
+			d.CustomPhysicalProperties = PhysicalProperties.new(0.7, friction, elasticity, 100, 100)
 		end
 	end
 end
