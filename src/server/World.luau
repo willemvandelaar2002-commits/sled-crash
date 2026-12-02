@@ -315,7 +315,7 @@ local function decorate()
 		end
 	end
 	plant(-W.PlatformLength - 30, Track.Lip.X, W.SlopeWidth / 2 + 12, W.FieldWidth / 2 - 10, 60, 1.1, 2)
-	plant(Track.Lip.X + 20, Track.FieldEndX - 20, W.FieldWidth * 0.3 + 18, W.FieldWidth / 2 - 8, 170, 0.9, 1.6)
+	plant(Track.Lip.X + 20, Track.FieldEndX - 20, W.FieldWidth * 0.3 + 18, W.FieldWidth / 2 - 8, 110, 0.9, 1.6)
 end
 
 -- Boost pads on the slope (Course.Pads): yellow pad with two chevrons pointing downhill.
@@ -468,7 +468,7 @@ local function buildZones()
 	stripedPole(Vector3.new(b - 600, 0, -110), 80, 4)
 
 	-- rocks scattered along the whole field edge
-	for _ = 1, 110 do
+	for _ = 1, 70 do
 		Models.rock(zones, surfaceAt(rng:NextNumber(Track.Lip.X, Track.FieldEndX), side() * rng:NextNumber(55, 190)), rng:NextNumber(4, 9), rng)
 	end
 end

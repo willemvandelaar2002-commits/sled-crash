@@ -13,7 +13,7 @@ Config.World = {
 	RunoutY = 20, -- height of that flat; the slope top is computed from it
 	KickerLength = 30,
 	KickerAngle = 22, -- degrees up
-	FieldLength = 14000, -- snowfield after the lip, at Y = 0; maxed players reach ~10,000
+	FieldLength = 8000, -- snowfield after the lip, at Y = 0; fully maxed players reach ~5,500-6,500
 	FieldWidth = 400, -- invisible walls at both edges and at the end keep bodies in
 	GroundThickness = 40, -- thick, so fast-falling bodies can't tunnel through
 	PlatformLength = 24, -- start platform at the top
@@ -124,14 +124,14 @@ Config.Bones = {
 -- Zones on the snowfield (From = studs past the lip). Friction < 1 = slippery.
 Config.Zones = {
 	{ Name = "Snowfield", From = 0, Material = Enum.Material.Snow, Color = Color3.fromRGB(240, 246, 255), Friction = 0.6 },
-	{ Name = "Frozen Lake", From = 450, Material = Enum.Material.Ice, Color = Color3.fromRGB(175, 220, 255), Friction = 0.15 },
-	{ Name = "Igloo Village", From = 950, Material = Enum.Material.Snow, Color = Color3.fromRGB(236, 242, 255), Friction = 0.6 },
-	{ Name = "Ice Canyon", From = 1550, Material = Enum.Material.Glacier, Color = Color3.fromRGB(200, 230, 255), Friction = 0.3 },
-	{ Name = "Pine Forest", From = 2400, Material = Enum.Material.Snow, Color = Color3.fromRGB(232, 244, 240), Friction = 0.6 },
-	{ Name = "Aurora Plains", From = 3600, Material = Enum.Material.Snow, Color = Color3.fromRGB(225, 235, 255), Friction = 0.5 },
-	{ Name = "Glacier Peaks", From = 5200, Material = Enum.Material.Glacier, Color = Color3.fromRGB(190, 225, 250), Friction = 0.3 },
-	{ Name = "Yeti Valley", From = 7200, Material = Enum.Material.Snow, Color = Color3.fromRGB(238, 240, 250), Friction = 0.6 },
-	{ Name = "North Pole", From = 9500, Material = Enum.Material.Snow, Color = Color3.fromRGB(250, 245, 245), Friction = 0.6 },
+	{ Name = "Frozen Lake", From = 400, Material = Enum.Material.Ice, Color = Color3.fromRGB(175, 220, 255), Friction = 0.15 },
+	{ Name = "Igloo Village", From = 800, Material = Enum.Material.Snow, Color = Color3.fromRGB(236, 242, 255), Friction = 0.6 },
+	{ Name = "Ice Canyon", From = 1300, Material = Enum.Material.Glacier, Color = Color3.fromRGB(200, 230, 255), Friction = 0.3 },
+	{ Name = "Pine Forest", From = 1900, Material = Enum.Material.Snow, Color = Color3.fromRGB(232, 244, 240), Friction = 0.6 },
+	{ Name = "Aurora Plains", From = 2600, Material = Enum.Material.Snow, Color = Color3.fromRGB(225, 235, 255), Friction = 0.5 },
+	{ Name = "Glacier Peaks", From = 3400, Material = Enum.Material.Glacier, Color = Color3.fromRGB(190, 225, 250), Friction = 0.3 },
+	{ Name = "Yeti Valley", From = 4300, Material = Enum.Material.Snow, Color = Color3.fromRGB(238, 240, 250), Friction = 0.6 },
+	{ Name = "North Pole", From = 5300, Material = Enum.Material.Snow, Color = Color3.fromRGB(250, 245, 245), Friction = 0.6 },
 }
 
 function Config.zoneAt(distance: number): (number, any)
@@ -146,11 +146,11 @@ end
 
 -- Breakables on the snowfield.
 Config.Breakables = {
-	Count = 130,
+	Count = 100,
 	RespawnTime = 20,
 	MinSpacing = 18,
 	FirstX = 40, -- studs past the lip
-	LastX = 13200,
+	LastX = 7400,
 	SpreadZ = 45,
 	HitMargin = 2.5, -- extra reach around the runner/sled
 	Impulse = 60, -- outward speed of the pieces
@@ -164,7 +164,7 @@ Config.Breakables = {
 	-- Further out pays more: coins x (1 + ZoneBonus per ZoneEvery studs past the lip).
 	ZoneEvery = 250,
 	ZoneBonus = 0.5,
-	GoldCount = 20,
+	GoldCount = 16,
 	GoldFrom = 800, -- studs past the lip
 }
 
