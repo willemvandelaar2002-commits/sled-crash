@@ -24,6 +24,7 @@ local THICK = 4
 local World = {}
 
 local map: Folder
+local groundModel: Model -- always streamed to every client (see buildField)
 
 local function part(props: { [string]: any }): Part
 	local p = Instance.new("Part")
@@ -41,7 +42,7 @@ end
 local function surfaceAt(x: number, z: number): Vector3
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = { Workspace.Terrain, map:FindFirstChild("Snowfield") or map }
+	params.FilterDescendantsInstances = { Workspace.Terrain, groundModel or map }
 	local hit = Workspace:Raycast(Vector3.new(x, 600, z), Vector3.new(0, -700, 0), params)
 	return Vector3.new(x, if hit then hit.Position.Y else 0, z)
 end
@@ -159,6 +160,13 @@ end
 local function buildField()
 	-- Ground under everything, top at Y = 0: plain snow up to the lip, then one
 	-- part per zone (own material, colour and friction; parts max 2048 studs).
+	-- StreamingEnabled only sends parts near your character; a body flying at 700+
+	-- studs/s would outrun it and fall through ground that hasn't loaded yet.
+	-- So the whole floor + walls live in one Persistent model.
+	groundModel = Instance.new("Model")
+	groundModel.Name = "Ground"
+	groundModel.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	groundModel.Parent = map
 	local function ground(name: string, x0: number, x1: number, material: Enum.Material, color: Color3, friction: number)
 		local x = x0
 		while x < x1 do
@@ -170,6 +178,7 @@ local function buildField()
 				Material = material,
 				Color = color,
 				CustomPhysicalProperties = PhysicalProperties.new(0.9, friction, 0.1, 100, 1),
+				Parent = groundModel,
 			})
 			x += len
 		end
@@ -185,7 +194,7 @@ local function buildField()
 	-- Invisible walls along both edges and at the end: nobody flies off the world.
 	local wallH = 400
 	local function wall(name: string, size: Vector3, pos: Vector3)
-		part({ Name = name, Size = size, Position = pos, Transparency = 1, CanQuery = false, CanTouch = false })
+		part({ Name = name, Size = size, Position = pos, Transparency = 1, CanQuery = false, CanTouch = false, Parent = groundModel })
 	end
 	local x = Track.Lip.X - 60
 	while x < Track.FieldEndX do
