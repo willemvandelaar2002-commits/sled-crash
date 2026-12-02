@@ -13,7 +13,7 @@ Config.World = {
 	RunoutY = 20, -- height of that flat; the slope top is computed from it
 	KickerLength = 30,
 	KickerAngle = 22, -- degrees up
-	FieldLength = 1500, -- flat snowfield after the lip, at Y = 0
+	FieldLength = 2500, -- flat snowfield after the lip, at Y = 0 (Golden Sled + upgrades fly far)
 	FieldWidth = 400,
 	PlatformLength = 24, -- start platform at the top
 	BankHeight = 6, -- snowbanks along the slope edges
@@ -59,11 +59,11 @@ Config.Distance = {
 
 -- Breakables on the snowfield.
 Config.Breakables = {
-	Count = 30,
+	Count = 45,
 	RespawnTime = 20,
 	MinSpacing = 18,
 	FirstX = 40, -- studs past the lip
-	LastX = 1300,
+	LastX = 2200,
 	SpreadZ = 45,
 	HitMargin = 2.5, -- extra reach around the runner/sled
 	Impulse = 60, -- outward speed of the pieces
@@ -77,7 +77,7 @@ Config.Breakables = {
 	-- Further out pays more: coins x (1 + ZoneBonus per ZoneEvery studs past the lip).
 	ZoneEvery = 250,
 	ZoneBonus = 0.5,
-	GoldCount = 6,
+	GoldCount = 8,
 	GoldFrom = 800, -- studs past the lip
 }
 

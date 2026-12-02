@@ -48,7 +48,7 @@ local function preview(viewport: ViewportFrame, def: Config.SledType): Model
 	model.Parent = viewport
 	local cam = Instance.new("Camera")
 	cam.FieldOfView = 40
-	cam.CFrame = CFrame.lookAt(Vector3.new(6.5, 4.5, 8), Vector3.new(0, 0.4, 0))
+	cam.CFrame = CFrame.lookAt(Vector3.new(4.6, 3.4, 5.8), Vector3.new(0, 0.3, 0))
 	cam.Parent = viewport
 	viewport.CurrentCamera = cam
 	return model
@@ -75,7 +75,8 @@ function SledShop.start()
 
 	-- the button
 	local openBtn = Style.iconButton(gui, { name = "SledsButton", icon = "🛷", label = "SLEDS", a = Style.Colors.Pink, size = 66 })
-	openBtn.Position = UDim2.fromOffset(16, 52)
+	openBtn.AnchorPoint = Vector2.new(0, 1)
+	openBtn.Position = UDim2.new(0, 16, 1, -16) -- bottom left, clear of the upgrade cards
 
 	-- the window
 	local CARD_W, GAP = 128, 10
