@@ -203,6 +203,7 @@ local function buildField()
 			})
 			local gui = Instance.new("SurfaceGui")
 			gui.Face = Enum.NormalId.Left -- faces -X, towards the runner
+			gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud -- otherwise a fixed 800x600 canvas gets stretched
 			gui.PixelsPerStud = 40
 			gui.Parent = sign
 			local label = Instance.new("TextLabel")

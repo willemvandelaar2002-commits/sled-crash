@@ -210,6 +210,7 @@ function Models.startArch(parent: Instance, center: Vector3, width: number, titl
 	for _, face in { Enum.NormalId.Left, Enum.NormalId.Right } do
 		local gui = Instance.new("SurfaceGui")
 		gui.Face = face
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 		gui.PixelsPerStud = 30
 		gui.Parent = banner
 		local label = Instance.new("TextLabel")
