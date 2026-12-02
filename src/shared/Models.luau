@@ -127,7 +127,7 @@ function Models.dressSled(base: BasePart, look: { [string]: any })
 	local mesh = Models.asset(look.Asset)
 	if mesh then
 		eachPart(mesh, { Anchored = base.Anchored, Massless = true, CanCollide = false, CanQuery = false, CanTouch = false, CollisionGroup = base.CollisionGroup })
-		mesh:PivotTo(base.CFrame * CFrame.new(0, -base.Size.Y / 2, 0) * CFrame.Angles(0, -math.pi / 2, 0))
+		mesh:PivotTo(base.CFrame * CFrame.new(0, -base.Size.Y / 2, 0) * CFrame.Angles(0, math.pi / 2, 0))
 		for _, d in mesh:GetDescendants() do
 			if d:IsA("BasePart") then
 				local w = Instance.new("WeldConstraint")
@@ -477,7 +477,7 @@ function Models.snowman(m: Model, base: Vector3)
 	if not mesh then
 		return snowmanParts(m, base)
 	end
-	mesh:PivotTo(CFrame.new(base) * CFrame.Angles(0, math.pi / 2, 0)) -- face -X, towards the runner
+	mesh:PivotTo(CFrame.new(base) * CFrame.Angles(0, -math.pi / 2, 0)) -- face -X, towards the runner
 	mesh.Parent = m
 end
 
