@@ -38,7 +38,7 @@ function SlidingNow.start()
 	scale.Parent = gui
 
 	local panel = Instance.new("Frame")
-	panel.Position = UDim2.fromOffset(14, 10)
+	panel.Position = UDim2.fromOffset(14, 64) -- below the Roblox top bar
 	panel.Size = UDim2.fromOffset(240, 44 + MAX_ROWS * 28)
 	panel.Visible = false
 	panel.Parent = gui
