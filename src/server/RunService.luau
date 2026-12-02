@@ -18,6 +18,7 @@ local Track = require(ReplicatedStorage.Shared.Track)
 local Course = require(ReplicatedStorage.Shared.Course)
 local Groups = require(ReplicatedStorage.Shared.Groups)
 local Ragdoll = require(ReplicatedStorage.Shared.Ragdoll)
+local Models = require(ReplicatedStorage.Shared.Models)
 local Net = require(ReplicatedStorage.Shared.Net)
 local World = require(script.Parent.World)
 local SledController = require(script.Parent.SledController)
@@ -57,6 +58,8 @@ type Run = {
 	sledId: string,
 	glideLevel: number,
 	maxDistance: number,
+	padsUsed: { [number]: boolean },
+	padAllowance: number,
 	ended: boolean,
 }
 
@@ -80,6 +83,44 @@ local function maxDistanceFor(sledLevel: number, rampLevel: number, sledId: stri
 	local peak = Track.Lip.Y + (lv.Y * lv.Y) / (2 * g)
 	local airTime = lv.Y / g + math.sqrt(2 * peak / g)
 	return (lv.X * airTime + Config.Distance.SlideAllowance) * Config.Distance.Slack
+end
+
+-- Extra flight one snowfield bounce pad can add, for the distance clamp.
+local function padAllowanceFor(sledLevel: number, rampLevel: number, sledId: string, glideLevel: number): number
+	local F = Config.Field
+	local v = Config.topSpeed(sledLevel, sledId) * (1 + 2 * Config.Course.BoostAmount)
+	local forward = math.max(F.PadMinForward, Config.launchVelocity(v, 0, rampLevel, sledId).X * (1 + Config.Poses.Torpedo.Boost))
+	local g = Workspace.Gravity * math.max(0.2, 1 - Config.glide(glideLevel) - Config.Poses.Eagle.Lift)
+	return forward * (2 * F.PadUp / g) * Config.Distance.Slack
+end
+
+-- Glider wings on the rider's back (server-side so everyone sees them; they go
+-- away with the character on respawn). Bigger with every Glider level.
+local function addWings(character: Model, glideLevel: number)
+	local torso = (character:FindFirstChild("UpperTorso") or character:FindFirstChild("Torso")) :: BasePart?
+	local wings = glideLevel > 0 and torso and Models.asset("Wings")
+	if not (wings and torso) then
+		return
+	end
+	local _, size = wings:GetBoundingBox()
+	local width = 4 + math.min(glideLevel, 10) * 0.35 -- studs from tip to tip
+	wings:ScaleTo(wings:GetScale() * width / math.max(size.X, 0.1))
+	wings.Name = "GliderWings"
+	-- pivot is the bottom of the wings: start them at the small of the back so the head stays clear
+	wings:PivotTo(torso.CFrame * CFrame.new(0, -torso.Size.Y * 0.45, torso.Size.Z / 2 + 0.2))
+	for _, d in wings:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = false
+			d.Massless = true
+			d.CanCollide = false
+			d.CanQuery = false
+			d.CanTouch = false
+			local w = Instance.new("WeldConstraint")
+			w.Part0, w.Part1 = torso, d
+			w.Parent = d
+		end
+	end
+	wings.Parent = character
 end
 
 local function setGroup(character: Model, group: string)
@@ -256,9 +297,12 @@ local function onGo(player: Player)
 		sledId = sledId,
 		glideLevel = glideLevel,
 		maxDistance = maxDistanceFor(sledLevel, rampLevel, sledId, glideLevel),
+		padsUsed = {},
+		padAllowance = padAllowanceFor(sledLevel, rampLevel, sledId, glideLevel),
 		ended = false,
 	}
 	runs[player] = run
+	addWings(character, glideLevel)
 	-- Levels the client should drive with (snapshot at Go).
 	character:SetAttribute("TopSpeed", Config.topSpeed(sledLevel, sledId))
 	character:SetAttribute("RampLevel", rampLevel)
@@ -375,6 +419,20 @@ local function airAndBones(player: Player, run: Run, pos: Vector3, now: number)
 	end
 end
 
+-- Coins in [first, last] along the path this frame (paid at run end).
+local function collectCoins(player: Player, run: Run, pos: Vector3, first: number, last: number)
+	local reach = Config.Course.CoinRadius
+	local lo, hi = math.min(run.lastRoot.X, pos.X) - reach, math.max(run.lastRoot.X, pos.X) + reach
+	for i = first, last do
+		local c = Course.Coins[i]
+		if not run.coinsTaken[i] and c.X >= lo and c.X <= hi and segmentDistance(run.lastRoot, pos, c) <= reach then
+			run.coinsTaken[i] = true
+			run.pickupCoins += Course.Value[i]
+			Net.event("Pickup"):FireClient(player, i)
+		end
+	end
+end
+
 local function step(dt: number)
 	local now = os.clock()
 	for player, run in runs do
@@ -394,15 +452,17 @@ local function step(dt: number)
 				continue
 			end
 			-- slope coins along the path this frame (paid at run end)
-			for i, c in Course.Coins do
-				if not run.coinsTaken[i] and segmentDistance(run.lastRoot, pos, c) <= Config.Course.CoinRadius then
-					run.coinsTaken[i] = true
-					run.pickupCoins += Config.Course.CoinValue
-					Net.event("Pickup"):FireClient(player, i)
-				end
-			end
+			collectCoins(player, run, pos, 1, Course.FieldFirst - 1)
 			run.lastRoot = pos
 		elseif run.state == "Flying" then
+			-- snowfield coins along the path this frame
+			collectCoins(player, run, pos, Course.FieldFirst, #Course.Coins)
+			-- Bounce pads: the client throws the body; the server just allows the extra flight.
+			local pad = Course.fieldPadAt(pos, 6) or Course.fieldPadAt((pos + run.lastRoot) / 2, 6)
+			if pad and not run.padsUsed[pad] then
+				run.padsUsed[pad] = true
+				run.maxDistance += run.padAllowance
+			end
 			-- Smashes: the body's path and the loose sled's path this frame.
 			local hits = Breakables.sweep(run.lastRoot, pos, dt)
 			local sled = run.sled

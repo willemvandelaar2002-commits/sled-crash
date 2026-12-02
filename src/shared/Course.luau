@@ -33,6 +33,59 @@ for _, trail in Co.Trails do
 	end
 end
 
+-- Snowfield coin trails, appended to the same list (so ids and pickup code are shared).
+-- Course.Value[i] = what coin i pays; Course.FieldFirst = index of the first field coin.
+local F = Config.Field
+Course.Value = {} :: { number }
+for i = 1, #Course.Coins do
+	Course.Value[i] = Co.CoinValue
+end
+Course.FieldFirst = #Course.Coins + 1
+do
+	local rng = Random.new(77)
+	local x = Track.Lip.X + 80
+	while x < Track.FieldEndX - 150 do
+		local z = rng:NextNumber(-110, 110)
+		local drift = rng:NextNumber(-1.2, 1.2) -- sideways studs per coin
+		local high = rng:NextNumber() < 0.5 -- an arc to fly through, or a low line to slide through
+		for i = 0, F.CoinsPerTrail - 1 do
+			local t = i / (F.CoinsPerTrail - 1)
+			local y = if high then 4 + 12 * math.sin(math.pi * t) else 2.8
+			local pos = Vector3.new(x + i * F.CoinSpacing, y, z + drift * i)
+			table.insert(Course.Coins, pos)
+			table.insert(Course.Value, math.floor(F.CoinValue * Config.zoneMultiplier(Track.distance(pos)) + 0.5))
+		end
+		x += F.CoinEvery * rng:NextNumber(0.8, 1.2)
+	end
+end
+-- Snowfield bounce pads (centres on the ground), sorted by X.
+Course.FieldPads = {} :: { Vector3 }
+do
+	local rng = Random.new(91)
+	local x = Track.Lip.X + 220
+	while x < Track.FieldEndX - 200 do
+		table.insert(Course.FieldPads, Vector3.new(x, 0, rng:NextNumber(-65, 65)))
+		x += F.PadEvery * rng:NextNumber(0.85, 1.15)
+	end
+end
+
+-- Is a point on a field pad (anywhere up to a few studs above it)? `slack` widens
+-- the check (the server sees positions in bursts, so it looks a little wider).
+function Course.fieldPadAt(position: Vector3, slack: number?): number?
+	local extra = slack or 0
+	if position.Y > 9 + extra then
+		return nil
+	end
+	local r = F.PadRadius + extra
+	for i, c in Course.FieldPads do
+		local dx, dz = position.X - c.X, position.Z - c.Z
+		if dx * dx + dz * dz <= r * r then
+			return i
+		end
+	end
+	return nil
+end
+
 -- Boost pads: CFrame lying on the slope (X = downhill, Y = out of the surface).
 Course.Pads = {} :: { CFrame }
 for _, p in Co.Pads do

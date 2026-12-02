@@ -82,6 +82,20 @@ Config.Course = {
 	BoostDecay = 0.18,
 }
 
+-- Out on the snowfield: coin trails (some arcing up, worth flying through) and bounce
+-- pads that throw the body up and forward again. Positions are fixed (Course.luau).
+Config.Field = {
+	CoinEvery = 110, -- studs between coin trails
+	CoinsPerTrail = 6,
+	CoinSpacing = 6,
+	CoinValue = 4, -- x the zone multiplier where the coin is
+	PadEvery = 330, -- studs between bounce pads
+	PadRadius = 8,
+	PadUp = 115, -- upward speed a pad gives (studs/s)
+	PadMinForward = 90, -- forward speed is at least this after a pad
+	PadSideKeep = 0.5, -- sideways speed kept
+}
+
 -- Air poses (client physics, keys 1-3 or the on-screen buttons; again = go limp).
 -- UnlockZone = index into Config.Zones that unlocks the pose (1 = from the start).
 Config.Poses = {

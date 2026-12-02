@@ -1,5 +1,5 @@
 --!strict
--- Slope coins, drawn on this client only (each player collects their own set).
+-- Slope and snowfield coins, drawn on this client only (each player collects their own set).
 -- A coin vanishes the moment you reach it (instant feedback); the server
 -- checks the same thing with your path and pays at the end of the run. All
 -- coins come back when the next run starts.
@@ -22,7 +22,7 @@ Pickups.Collected = collectedEvent.Event -- (index, position) for the HUD / soun
 
 function Pickups.start()
 	local folder = Instance.new("Folder")
-	folder.Name = "SlopeCoins"
+	folder.Name = "Coins"
 	folder.Parent = Workspace
 	local coins: { BasePart } = {}
 	for i, pos in Course.Coins do
@@ -64,15 +64,19 @@ function Pickups.start()
 
 	local reach = Config.Course.CoinRadius
 	Engine.RenderStepped:Connect(function()
-		-- spin
+		-- spin the coins near the camera (far ones can't be seen turning anyway)
 		local spin = CFrame.Angles(0, os.clock() * 3, 0)
+		local cam = Workspace.CurrentCamera
+		local camPos = if cam then cam.CFrame.Position else Vector3.zero
 		for i, c in coins do
-			if not taken[i] then
-				c.CFrame = CFrame.new(Course.Coins[i]) * spin -- axis along X = an upright disc, spinning around Y
+			local pos = Course.Coins[i]
+			if not taken[i] and math.abs(pos.X - camPos.X) < 350 then
+				c.CFrame = CFrame.new(pos) * spin -- axis along X = an upright disc, spinning around Y
 			end
 		end
-		-- local pickup while sledding
-		if player:GetAttribute("RunState") ~= "Sledding" then
+		-- local pickup during a run (the slope while sledding, the field while flying)
+		local state = player:GetAttribute("RunState")
+		if state ~= "Sledding" and state ~= "Flying" then
 			return
 		end
 		local char = player.Character
