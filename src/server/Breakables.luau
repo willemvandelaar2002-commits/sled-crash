@@ -1,5 +1,5 @@
 --!strict
--- ~30 snowmen / presents / trees on the snowfield. Intact ones are anchored
+-- ~30 snowmen / presents / Christmas trees (built by Models) on the snowfield. Intact ones are anchored
 -- and CanCollide = false, so they never stop a runner dead; the server checks
 -- each runner's and sled's path every frame (a swept point vs. radius test,
 -- so fast flyers cannot skip through between frames). On a hit: unanchor,
@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Track = require(ReplicatedStorage.Shared.Track)
 local Groups = require(ReplicatedStorage.Shared.Groups)
+local Models = require(script.Parent.Models)
 
 local B = Config.Breakables
 
@@ -26,50 +27,6 @@ type Entry = {
 local Breakables = {}
 local entries: { Entry } = {}
 local folder: Folder
-
-local function piece(model: Model, shape: Enum.PartType, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?): Part
-	local p = Instance.new("Part")
-	p.Shape = shape
-	p.Size = size
-	p.CFrame = cf
-	p.Color = color
-	p.Material = material or Enum.Material.SmoothPlastic
-	p.Anchored = true
-	p.CanCollide = false
-	p.TopSurface = Enum.SurfaceType.Smooth
-	p.BottomSurface = Enum.SurfaceType.Smooth
-	p.Parent = model
-	return p
-end
-
-local BUILDERS: { [string]: (Model, Vector3) -> () } = {
-	Snowman = function(m, base)
-		local white = Color3.fromRGB(250, 250, 255)
-		piece(m, Enum.PartType.Ball, Vector3.one * 5, CFrame.new(base + Vector3.new(0, 2.5, 0)), white, Enum.Material.Snow)
-		piece(m, Enum.PartType.Ball, Vector3.one * 3.6, CFrame.new(base + Vector3.new(0, 6.3, 0)), white, Enum.Material.Snow)
-		piece(m, Enum.PartType.Ball, Vector3.one * 2.4, CFrame.new(base + Vector3.new(0, 9.2, 0)), white, Enum.Material.Snow)
-		piece(m, Enum.PartType.Block, Vector3.new(1.2, 0.3, 0.3), CFrame.new(base + Vector3.new(-1.6, 9.2, 0)), Color3.fromRGB(255, 140, 30))
-	end,
-	Present = function(m, base)
-		local colors = { Color3.fromRGB(220, 50, 60), Color3.fromRGB(60, 120, 230), Color3.fromRGB(60, 180, 90), Color3.fromRGB(170, 80, 220) }
-		local box = colors[math.random(1, #colors)]
-		local gold = Color3.fromRGB(255, 205, 60)
-		local c = CFrame.new(base + Vector3.new(0, 2, 0)) * CFrame.Angles(0, math.rad(math.random(0, 90)), 0)
-		piece(m, Enum.PartType.Block, Vector3.one * 4, c, box)
-		piece(m, Enum.PartType.Block, Vector3.new(4.2, 4.2, 0.6), c, gold)
-		piece(m, Enum.PartType.Block, Vector3.new(0.6, 4.2, 4.2), c, gold)
-		piece(m, Enum.PartType.Block, Vector3.new(1.4, 0.8, 1.4), c * CFrame.new(0, 2.4, 0), gold)
-	end,
-	Tree = function(m, base)
-		local green = Color3.fromRGB(40, 120, 60)
-		piece(m, Enum.PartType.Block, Vector3.new(1.4, 3, 1.4), CFrame.new(base + Vector3.new(0, 1.5, 0)), Color3.fromRGB(100, 65, 35), Enum.Material.Wood)
-		local sizes = { 6.5, 5, 3.5 }
-		for i, s in sizes do
-			local y = 3 + (i - 1) * 2.6 + 1.2
-			piece(m, Enum.PartType.Block, Vector3.new(s, 2.4, s), CFrame.new(base + Vector3.new(0, y, 0)) * CFrame.Angles(0, math.rad(45 * i), 0), green, Enum.Material.Grass)
-		end
-	end,
-}
 
 local function pickKind(rng: Random): string
 	local total = 0
@@ -110,7 +67,13 @@ function Breakables.build()
 		local kind = pickKind(rng)
 		local m = Instance.new("Model")
 		m.Name = kind
-		BUILDERS[kind](m, base)
+		if kind == "Snowman" then
+			Models.snowman(m, base)
+		elseif kind == "Present" then
+			Models.present(m, base, rng)
+		else
+			Models.christmasTree(m, base, rng)
+		end
 		m.Parent = folder
 		local parts: { [BasePart]: CFrame } = {}
 		for _, d in m:GetChildren() do
@@ -167,9 +130,11 @@ local function segmentDistance(a: Vector3, b: Vector3, c: Vector3): number
 	return (a + ab * t - c).Magnitude
 end
 
--- Check a moving point (last frame -> this frame). Returns coins and count smashed.
-function Breakables.sweep(from: Vector3, to: Vector3, dt: number): (number, number)
-	local coins, count = 0, 0
+export type Hit = { kind: string, coins: number, position: Vector3 }
+
+-- Check a moving point (last frame -> this frame). Returns what it smashed.
+function Breakables.sweep(from: Vector3, to: Vector3, dt: number): { Hit }
+	local hits: { Hit } = {}
 	local vel = if dt > 0 then (to - from) / dt else Vector3.zero
 	for _, e in entries do
 		if e.broken then
@@ -177,11 +142,10 @@ function Breakables.sweep(from: Vector3, to: Vector3, dt: number): (number, numb
 		end
 		if segmentDistance(from, to, e.center) <= e.radius + B.HitMargin then
 			smash(e, vel)
-			coins += B.Kinds[e.kind].Coins
-			count += 1
+			table.insert(hits, { kind = e.kind, coins = B.Kinds[e.kind].Coins, position = e.center })
 		end
 	end
-	return coins, count
+	return hits
 end
 
 return Breakables

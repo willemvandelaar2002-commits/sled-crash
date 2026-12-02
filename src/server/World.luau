@@ -8,10 +8,16 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Track = require(ReplicatedStorage.Shared.Track)
 local Groups = require(ReplicatedStorage.Shared.Groups)
+local Models = require(script.Parent.Models)
+local Lighting = game:GetService("Lighting")
 
 local W = Config.World
 local SNOW = Color3.fromRGB(240, 246, 255)
 local ROCK = Color3.fromRGB(150, 165, 185)
+local BANK = Color3.fromRGB(218, 232, 252)
+local RED = Color3.fromRGB(230, 45, 55)
+local BLUE = Color3.fromRGB(65, 151, 255)
+local GOLD = Color3.fromRGB(255, 205, 50)
 local THICK = 4
 
 local World = {}
@@ -110,9 +116,9 @@ local function buildTrack()
 	local up = Vector3.new(0, W.BankHeight, 0)
 	for _, side in { -1, 1 } do
 		local z = side * (W.SlopeWidth / 2 + 2)
-		slab("Bank", top + up, bottom + up, 4, W.BankHeight + THICK, 3, 0, z, SNOW)
-		slab("Bank", bottom + up, Track.RunoutEnd + up, 4, W.BankHeight + THICK, 3, 0, z, SNOW)
-		slab("Bank", Track.RunoutEnd + up, Track.Lip + up, 4, W.BankHeight + THICK, 0, 0, z, SNOW)
+		slab("Bank", top + up, bottom + up, 4, W.BankHeight + THICK, 3, 0, z, BANK)
+		slab("Bank", bottom + up, Track.RunoutEnd + up, 4, W.BankHeight + THICK, 3, 0, z, BANK)
+		slab("Bank", Track.RunoutEnd + up, Track.Lip + up, 4, W.BankHeight + THICK, 0, 0, z, BANK)
 	end
 
 	-- Invisible launch zone at the lip (server checks the root's position against it every frame).
@@ -133,7 +139,8 @@ local function buildTrack()
 	spawn.Neutral = true
 	spawn.Duration = 0
 	spawn.Size = Vector3.new(6, 1, 6)
-	spawn.Position = Track.SpawnPoint + Vector3.new(0, 0.5, 0)
+	local spawnPos = Track.SpawnPoint + Vector3.new(0, 0.5, 0)
+	spawn.CFrame = CFrame.lookAt(spawnPos, spawnPos + Vector3.xAxis) -- spawn facing down the hill
 	spawn.Color = Color3.fromRGB(90, 170, 255)
 	spawn.Material = Enum.Material.SmoothPlastic
 	spawn.Parent = map
@@ -175,20 +182,20 @@ local function buildField()
 		for _, side in { -1, 1 } do
 			local sign = part({
 				Name = "Sign" .. d,
-				Size = Vector3.new(0.5, 5, 10),
-				Position = Vector3.new(px, 7, side * (W.FieldWidth * 0.3 + 6)),
-				Material = Enum.Material.Wood,
-				Color = Color3.fromRGB(120, 80, 50),
+				Size = Vector3.new(0.6, if big then 7 else 5, if big then 14 else 10),
+				Position = Vector3.new(px, if big then 9 else 7, side * (W.FieldWidth * 0.3 + 6)),
+				Material = Enum.Material.SmoothPlastic,
+				Color = if big then GOLD else BLUE,
 				CanCollide = false,
 				CanQuery = false,
 				CanTouch = false,
 			})
 			part({
 				Name = "Post",
-				Size = Vector3.new(0.6, 5, 0.6),
-				Position = Vector3.new(px, 2.5, side * (W.FieldWidth * 0.3 + 6)),
-				Material = Enum.Material.Wood,
-				Color = Color3.fromRGB(90, 60, 40),
+				Size = Vector3.new(0.8, if big then 6 else 5, 0.8),
+				Position = Vector3.new(px, if big then 3 else 2.5, side * (W.FieldWidth * 0.3 + 6)),
+				Material = Enum.Material.SmoothPlastic,
+				Color = Color3.fromRGB(240, 240, 245),
 				CanCollide = false,
 				CanQuery = false,
 				CanTouch = false,
@@ -196,19 +203,118 @@ local function buildField()
 			})
 			local gui = Instance.new("SurfaceGui")
 			gui.Face = Enum.NormalId.Left -- faces -X, towards the runner
+			gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud -- otherwise a fixed 800x600 canvas gets stretched
 			gui.PixelsPerStud = 40
 			gui.Parent = sign
 			local label = Instance.new("TextLabel")
 			label.Size = UDim2.fromScale(1, 1)
 			label.BackgroundTransparency = 1
-			label.Text = tostring(d)
+			label.Text = d .. "m"
 			label.TextScaled = true
-			label.Font = Enum.Font.GothamBlack
+			label.Font = Enum.Font.FredokaOne
 			label.TextColor3 = Color3.new(1, 1, 1)
+			local stroke = Instance.new("UIStroke")
+			stroke.Thickness = 5
+			stroke.Color = Color3.fromRGB(19, 23, 42)
+			stroke.Parent = label
 			label.Parent = gui
 		end
 		d += W.SignEvery
 	end
+end
+
+
+-- Thin strip lying on a slab surface (top line a -> b), e.g. kicker stripes.
+local function strip(name: string, a: Vector3, b: Vector3, along: number, width: number, color: Color3, material: Enum.Material?)
+	local dir = (b - a).Unit
+	local angle = math.atan2(dir.Y, dir.X)
+	local p = part({
+		Name = name,
+		Size = Vector3.new(along, 0.12, width),
+		CFrame = CFrame.new(a) * CFrame.Angles(0, 0, angle) * CFrame.new(along / 2, 0.06, 0),
+		Material = material or Enum.Material.SmoothPlastic,
+		Color = color,
+		CanCollide = false,
+		CanQuery = false,
+		CanTouch = false,
+	})
+	return p
+end
+
+local function decorate()
+	local top, bottom = Track.SlopeTop, Track.SlopeBottom
+	local scenery = Instance.new("Folder")
+	scenery.Name = "Scenery"
+	scenery.Parent = map
+	local rng = Random.new(11)
+
+	-- START arch at the top of the slope (riders pass under it).
+	Models.startArch(scenery, top + Vector3.new(-2, 0, 0), W.SlopeWidth, "SLED CRASH")
+
+	-- Gate flags on both snowbanks, alternating red / blue.
+	local steps = math.floor(W.SlopeLength / 40)
+	for i = 1, steps do
+		local t = i / (steps + 1)
+		local p = top:Lerp(bottom, t) + Vector3.new(0, W.BankHeight, 0)
+		for _, side in { -1, 1 } do
+			Models.flag(scenery, p + Vector3.new(0, 0, side * (W.SlopeWidth / 2 + 2)), if i % 2 == 0 then RED else BLUE)
+		end
+	end
+
+	-- Kicker: yellow chevron stripes and a red lip line.
+	local kickLen = (Track.Lip - Track.RunoutEnd).Magnitude
+	local kdir = (Track.Lip - Track.RunoutEnd).Unit
+	local n = 5
+	for i = 0, n - 1 do
+		local a = Track.RunoutEnd + kdir * (i * kickLen / n + 1)
+		strip("KickStripe", a, Track.Lip, 2, W.SlopeWidth - 6, if i % 2 == 0 then GOLD else Color3.fromRGB(255, 140, 40))
+	end
+	strip("LipLine", Track.Lip - kdir * 1.5, Track.Lip, 1.5, W.SlopeWidth, RED, Enum.Material.Neon)
+	-- Light guide line down the middle of the slope.
+	strip("Centerline", top, bottom, (bottom - top).Magnitude, 1, Color3.fromRGB(170, 200, 240))
+
+	-- Pine forest: beside the mountain, around the start and along the snowfield.
+	local function plant(x0: number, x1: number, z0: number, z1: number, count: number, scale0: number, scale1: number)
+		for _ = 1, count do
+			local side = if rng:NextNumber() < 0.5 then -1 else 1
+			local pos = Vector3.new(rng:NextNumber(x0, x1), 0, side * rng:NextNumber(z0, z1))
+			Models.pine(scenery, pos, rng:NextNumber(scale0, scale1), rng)
+		end
+	end
+	plant(-W.PlatformLength - 30, Track.Lip.X, W.SlopeWidth / 2 + 12, W.FieldWidth / 2 - 10, 60, 1.1, 2)
+	plant(Track.Lip.X + 20, Track.FieldEndX - 20, W.FieldWidth * 0.3 + 18, W.FieldWidth / 2 - 8, 50, 0.9, 1.6)
+end
+
+local function lighting()
+	-- pcall: a lighting property a script may not set must never stop the map from building
+	pcall(function()
+		Lighting.ClockTime = 14.5
+		Lighting.Brightness = 2.6
+		Lighting.Ambient = Color3.fromRGB(110, 125, 150)
+		Lighting.OutdoorAmbient = Color3.fromRGB(160, 180, 210)
+		Lighting.EnvironmentDiffuseScale = 0.5
+		Lighting.EnvironmentSpecularScale = 0.5
+		Lighting.GlobalShadows = true
+	end)
+	local function effect(className: string, props: { [string]: any })
+		local e = Lighting:FindFirstChild("SledCrash" .. className) or Instance.new(className)
+		e.Name = "SledCrash" .. className
+		for k, v in props do
+			(e :: any)[k] = v
+		end
+		e.Parent = Lighting
+	end
+	effect("Atmosphere", {
+		Density = 0.3,
+		Offset = 0.15,
+		Color = Color3.fromRGB(205, 225, 255),
+		Decay = Color3.fromRGB(120, 150, 200),
+		Glare = 0.2,
+		Haze = 1.4,
+	})
+	effect("ColorCorrectionEffect", { Saturation = 0.15, Contrast = 0.05, TintColor = Color3.fromRGB(250, 252, 255) })
+	effect("BloomEffect", { Intensity = 0.35, Size = 24, Threshold = 1.6 })
+	effect("SunRaysEffect", { Intensity = 0.06, Spread = 0.6 })
 end
 
 function World.build()
@@ -218,6 +324,8 @@ function World.build()
 	registerGroups()
 	buildTrack()
 	buildField()
+	decorate()
+	lighting()
 	World.LaunchZone = map:FindFirstChild("LaunchZone") :: Part
 end
 

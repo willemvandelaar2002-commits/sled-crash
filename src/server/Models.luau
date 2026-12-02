@@ -1,0 +1,233 @@
+--!strict
+-- Part-built models in a toy look (no uploaded meshes): sled, snowman,
+-- present, Christmas tree, pine trees, start arch, gate flags.
+-- Everything faces -X (towards the runner coming down the hill).
+
+local Models = {}
+
+local C = Color3.fromRGB
+local SMOOTH = Enum.Material.SmoothPlastic
+
+export type PartProps = { [string]: any }
+
+-- An anchored, non-colliding decoration part.
+function Models.part(parent: Instance, shape: Enum.PartType | string, size: Vector3, cf: CFrame, color: Color3, props: PartProps?): BasePart
+	local p: BasePart
+	if shape == "Wedge" then
+		p = Instance.new("WedgePart")
+	else
+		local part = Instance.new("Part")
+		part.Shape = shape :: Enum.PartType
+		p = part
+	end
+	p.Size = size
+	p.CFrame = cf
+	p.Color = color
+	p.Material = SMOOTH
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanTouch = false
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	if props then
+		for k, v in props do
+			(p :: any)[k] = v
+		end
+	end
+	p.Parent = parent
+	return p
+end
+local part = Models.part
+
+-- Vertical cylinder (Roblox cylinders run along X).
+local function cylinder(parent: Instance, height: number, diameter: number, center: Vector3, color: Color3, props: PartProps?): BasePart
+	return part(parent, Enum.PartType.Cylinder, Vector3.new(height, diameter, diameter), CFrame.new(center) * CFrame.Angles(0, 0, math.pi / 2), color, props)
+end
+
+-- A four-sided pyramid tier out of 4 wedges (high side towards the centre).
+local function tier(parent: Instance, base: Vector3, width: number, height: number, color: Color3, props: PartProps?)
+	for _, d in { Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis } do
+		local pos = base + d * (width / 4) + Vector3.new(0, height / 2, 0)
+		part(parent, "Wedge", Vector3.new(width, height, width / 2), CFrame.lookAt(pos, pos + d), color, props)
+	end
+end
+
+------------------------------------------------------------------ sled
+
+-- Dresses the (invisible) physics base with a wooden sled: deck, runners,
+-- struts, curled front and a rope. All massless, non-colliding, welded to the base.
+function Models.dressSled(base: BasePart, color: Color3)
+	local s = base.Size
+	local cf = base.CFrame
+	local function add(shape: Enum.PartType | string, size: Vector3, offset: CFrame, c: Color3, material: Enum.Material?)
+		local p = part(base, shape, size, cf * offset, c, {
+			Anchored = false,
+			Massless = true,
+			CanQuery = false,
+			CollisionGroup = base.CollisionGroup,
+			Material = material or SMOOTH,
+		})
+		local w = Instance.new("WeldConstraint")
+		w.Part0 = base
+		w.Part1 = p
+		w.Parent = p
+	end
+	local wood = color
+	local dark = C(60, 64, 78)
+	-- deck: three planks
+	for i = -1, 1 do
+		add(Enum.PartType.Block, Vector3.new(s.X - 0.6, 0.28, s.Z / 3 - 0.08), CFrame.new(-0.2, 0.2, i * s.Z / 3), if i == 0 then wood:Lerp(Color3.new(1, 1, 1), 0.12) else wood, Enum.Material.Wood)
+	end
+	-- runners + struts
+	for _, z in { -s.Z / 2 + 0.25, s.Z / 2 - 0.25 } do
+		add(Enum.PartType.Block, Vector3.new(s.X + 0.4, 0.22, 0.3), CFrame.new(0.1, -0.29, z), dark, Enum.Material.Metal)
+		for _, x in { -s.X / 2 + 0.8, 0, s.X / 2 - 1 } do
+			add(Enum.PartType.Block, Vector3.new(0.25, 0.35, 0.25), CFrame.new(x, -0.05, z), dark, Enum.Material.Metal)
+		end
+		-- runner curls up at the front
+		add(Enum.PartType.Cylinder, Vector3.new(0.3, 1.1, 1.1), CFrame.new(s.X / 2 + 0.35, 0.15, z) * CFrame.Angles(0, math.pi / 2, 0), dark, Enum.Material.Metal)
+	end
+	-- curled front board
+	add("Wedge", Vector3.new(s.Z - 0.1, 0.9, 1.2), CFrame.new(s.X / 2 - 0.2, 0.6, 0) * CFrame.Angles(0, math.pi / 2, 0), wood, Enum.Material.Wood)
+	-- side rails
+	for _, z in { -s.Z / 2 + 0.1, s.Z / 2 - 0.1 } do
+		add(Enum.PartType.Block, Vector3.new(s.X - 1.4, 0.2, 0.2), CFrame.new(-0.4, 0.55, z), C(250, 230, 180), Enum.Material.Wood)
+	end
+	-- rope loop at the front
+	add(Enum.PartType.Block, Vector3.new(0.15, 0.15, s.Z - 0.4), CFrame.new(s.X / 2 + 0.2, 1.05, 0), C(235, 205, 120))
+end
+
+------------------------------------------------------------------ breakables
+
+function Models.snowman(m: Model, base: Vector3)
+	local white = C(250, 252, 255)
+	local snow = { Material = Enum.Material.Snow }
+	part(m, Enum.PartType.Ball, Vector3.one * 5, CFrame.new(base + Vector3.new(0, 2.5, 0)), white, snow)
+	part(m, Enum.PartType.Ball, Vector3.one * 3.6, CFrame.new(base + Vector3.new(0, 6.3, 0)), white, snow)
+	part(m, Enum.PartType.Ball, Vector3.one * 2.5, CFrame.new(base + Vector3.new(0, 9.2, 0)), white, snow)
+	local coal = C(30, 32, 40)
+	for _, z in { -0.42, 0.42 } do
+		part(m, Enum.PartType.Ball, Vector3.one * 0.38, CFrame.new(base + Vector3.new(-1.08, 9.5, z)), coal)
+	end
+	for _, y in { 5.6, 6.6 } do
+		part(m, Enum.PartType.Ball, Vector3.one * 0.42, CFrame.new(base + Vector3.new(-1.72, y, 0)), coal)
+	end
+	part(m, Enum.PartType.Ball, Vector3.one * 0.5, CFrame.new(base + Vector3.new(-2.45, 3.2, 0)), coal)
+	-- carrot nose (a cylinder along X, pointing at the runner)
+	part(m, Enum.PartType.Cylinder, Vector3.new(1.4, 0.36, 0.36), CFrame.new(base + Vector3.new(-1.75, 9.15, 0)), C(255, 140, 30))
+	-- scarf with a hanging end
+	local red = C(220, 40, 50)
+	cylinder(m, 0.55, 3, base + Vector3.new(0, 8.05, 0), red)
+	part(m, Enum.PartType.Block, Vector3.new(0.3, 1.6, 0.7), CFrame.new(base + Vector3.new(-1.35, 7.3, 0.7)) * CFrame.Angles(0, 0, 0.25), red)
+	-- top hat
+	cylinder(m, 0.22, 3, base + Vector3.new(0, 10.35, 0), coal)
+	cylinder(m, 1.6, 1.8, base + Vector3.new(0, 11.2, 0), coal)
+	cylinder(m, 0.32, 1.86, base + Vector3.new(0, 10.6, 0), red)
+	-- stick arms
+	local stick = C(110, 70, 40)
+	part(m, Enum.PartType.Block, Vector3.new(0.25, 0.25, 3), CFrame.new(base + Vector3.new(0, 7, 2.7)) * CFrame.Angles(-0.5, 0, 0), stick)
+	part(m, Enum.PartType.Block, Vector3.new(0.25, 0.25, 3), CFrame.new(base + Vector3.new(0, 7, -2.7)) * CFrame.Angles(0.5, 0, 0), stick)
+end
+
+local PRESENT_COLORS = { C(230, 50, 60), C(65, 140, 255), C(60, 190, 95), C(170, 80, 230), C(255, 150, 40) }
+function Models.present(m: Model, base: Vector3, rng: Random)
+	local size = rng:NextNumber(3.6, 4.8)
+	local box = PRESENT_COLORS[rng:NextInteger(1, #PRESENT_COLORS)]
+	local ribbon = if rng:NextNumber() < 0.5 then C(255, 215, 60) else C(250, 250, 255)
+	local c = CFrame.new(base + Vector3.new(0, size / 2, 0)) * CFrame.Angles(0, math.rad(rng:NextNumber(0, 90)), 0)
+	part(m, Enum.PartType.Block, Vector3.one * size, c, box)
+	part(m, Enum.PartType.Block, Vector3.new(size + 0.15, size + 0.15, 0.7), c, ribbon)
+	part(m, Enum.PartType.Block, Vector3.new(0.7, size + 0.15, size + 0.15), c, ribbon)
+	-- bow: two loops and a knot
+	local top = c * CFrame.new(0, size / 2 + 0.45, 0)
+	part(m, Enum.PartType.Ball, Vector3.new(1.6, 0.9, 0.7), top * CFrame.new(-0.6, 0, 0) * CFrame.Angles(0, 0, 0.5), ribbon)
+	part(m, Enum.PartType.Ball, Vector3.new(1.6, 0.9, 0.7), top * CFrame.new(0.6, 0, 0) * CFrame.Angles(0, 0, -0.5), ribbon)
+	part(m, Enum.PartType.Ball, Vector3.one * 0.7, top, ribbon)
+end
+
+local ORNAMENTS = { C(255, 60, 60), C(255, 215, 60), C(80, 160, 255), C(255, 120, 220) }
+function Models.christmasTree(m: Model, base: Vector3, rng: Random)
+	local green = C(30, 125, 70)
+	cylinder(m, 2, 1.3, base + Vector3.new(0, 1, 0), C(110, 70, 40), { Material = Enum.Material.Wood })
+	local tiers = { { y = 1.6, w = 7.2, h = 3.8 }, { y = 4.1, w = 5.6, h = 3.3 }, { y = 6.3, w = 4, h = 2.8 } }
+	for _, t in tiers do
+		tier(m, base + Vector3.new(0, t.y, 0), t.w, t.h, green)
+		-- ornaments on the four slopes
+		for _, d in { Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis } do
+			local side = d:Cross(Vector3.yAxis) * rng:NextNumber(-0.25, 0.25) * t.w
+			-- the slope surface at 0.3 x width out is at 0.4 x height: sit the ball just on it
+			local pos = base + Vector3.new(0, t.y + t.h * 0.47, 0) + d * (t.w * 0.3) + side
+			part(m, Enum.PartType.Ball, Vector3.one * 0.8, CFrame.new(pos), ORNAMENTS[rng:NextInteger(1, #ORNAMENTS)], { Material = Enum.Material.Neon })
+		end
+	end
+	-- star
+	local star = base + Vector3.new(0, 9.4, 0)
+	part(m, Enum.PartType.Block, Vector3.new(0.4, 1.3, 1.3), CFrame.new(star) * CFrame.Angles(math.rad(45), 0, 0), C(255, 220, 60), { Material = Enum.Material.Neon })
+	part(m, Enum.PartType.Block, Vector3.new(0.4, 1.3, 1.3), CFrame.new(star), C(255, 220, 60), { Material = Enum.Material.Neon })
+end
+
+------------------------------------------------------------------ scenery
+
+function Models.pine(parent: Instance, base: Vector3, scale: number, rng: Random): Model
+	local m = Instance.new("Model")
+	m.Name = "Pine"
+	local green = C(34, 110, 70):Lerp(C(50, 140, 85), rng:NextNumber())
+	local quiet = { CanQuery = false }
+	cylinder(m, 2.5 * scale, 1.4 * scale, base + Vector3.new(0, 1.25 * scale, 0), C(100, 65, 40), quiet)
+	local y = 2 * scale
+	local w, h = 9 * scale, 5 * scale
+	for _ = 1, 3 do
+		tier(m, base + Vector3.new(0, y, 0), w, h, green, quiet)
+		-- snow cap on each tier
+		tier(m, base + Vector3.new(0, y + h * 0.62, 0), w * 0.38, h * 0.38, C(245, 250, 255), quiet)
+		y += h * 0.62
+		w *= 0.75
+		h *= 0.85
+	end
+	m.Parent = parent
+	return m
+end
+
+-- Striped gate flag on a pole (slope edges).
+function Models.flag(parent: Instance, base: Vector3, color: Color3)
+	part(parent, Enum.PartType.Cylinder, Vector3.new(6, 0.3, 0.3), CFrame.new(base + Vector3.new(0, 3, 0)) * CFrame.Angles(0, 0, math.pi / 2), C(240, 240, 245), { CanQuery = false })
+	part(parent, Enum.PartType.Block, Vector3.new(2.4, 1.6, 0.12), CFrame.new(base + Vector3.new(-1.2, 5.1, 0)) * CFrame.Angles(0, 0, 0), color, { CanQuery = false })
+end
+
+-- START arch across the platform.
+function Models.startArch(parent: Instance, center: Vector3, width: number, title: string)
+	local m = Instance.new("Model")
+	m.Name = "StartArch"
+	local height = 16
+	for _, side in { -1, 1 } do
+		local z = side * (width / 2 + 1)
+		for i = 0, 7 do
+			local c = if i % 2 == 0 then C(230, 45, 55) else C(250, 250, 255)
+			part(m, Enum.PartType.Block, Vector3.new(1.6, height / 8, 1.6), CFrame.new(center + Vector3.new(0, (i + 0.5) * height / 8, z)), c, { CanCollide = true })
+		end
+		part(m, Enum.PartType.Ball, Vector3.one * 2.2, CFrame.new(center + Vector3.new(0, height + 0.9, z)), C(255, 215, 60), { Material = Enum.Material.Neon })
+	end
+	local banner = part(m, Enum.PartType.Block, Vector3.new(0.8, 4.4, width + 3.6), CFrame.new(center + Vector3.new(0, height - 2.2, 0)), C(65, 151, 255))
+	for _, face in { Enum.NormalId.Left, Enum.NormalId.Right } do
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = face
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 30
+		gui.Parent = banner
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = 1
+		label.Text = title
+		label.TextScaled = true
+		label.Font = Enum.Font.FredokaOne
+		label.TextColor3 = Color3.new(1, 1, 1)
+		local stroke = Instance.new("UIStroke")
+		stroke.Thickness = 6
+		stroke.Color = C(19, 23, 42)
+		stroke.Parent = label
+		label.Parent = gui
+	end
+	m.Parent = parent
+end
+
+return Models

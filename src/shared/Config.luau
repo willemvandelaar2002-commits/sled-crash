@@ -75,11 +75,22 @@ Config.Breakables = {
 	},
 }
 
+-- Sounds (Creator Store ids, the same ones Crush It uses; they load in Play).
+Config.Sounds = {
+	Click = 15675059323, -- every UI button (Style kit)
+	Coin = 607665037,
+	Buy = 112485797063762,
+	Record = 9067124098,
+	SmashSoft = 116062165012558, -- snowman
+	SmashWood = 9120828958, -- present, tree
+	Launch = 9116488438,
+}
+
 -- Upgrades. Price = floor(BasePrice x PriceGrowth ^ level).
 Config.PriceGrowth = 1.6
 Config.Upgrades = {
-	Sled = { BasePrice = 50, Step = 0.08, MaxLevel = 30, Label = "Sled", Blurb = "+8% top speed" },
-	Ramp = { BasePrice = 75, Step = 0.10, MaxLevel = 30, Label = "Ramp", Blurb = "+10% launch" },
+	Sled = { BasePrice = 50, Step = 0.08, MaxLevel = 30, Label = "Faster Sled", Stat = "Top speed", Color = Color3.fromRGB(250, 70, 70) },
+	Ramp = { BasePrice = 75, Step = 0.10, MaxLevel = 30, Label = "Bigger Ramp", Stat = "Launch power", Color = Color3.fromRGB(65, 151, 255) },
 }
 
 function Config.price(name: string, level: number): number
