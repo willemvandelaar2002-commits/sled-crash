@@ -11,7 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Track = require(ReplicatedStorage.Shared.Track)
 local Groups = require(ReplicatedStorage.Shared.Groups)
-local Models = require(script.Parent.Models)
+local Models = require(ReplicatedStorage.Shared.Models)
 
 local B = Config.Breakables
 
@@ -35,6 +35,9 @@ local function pickKind(rng: Random): string
 	end
 	local roll = rng:NextNumber() * total
 	for name, k in B.Kinds do
+		if k.Weight <= 0 then
+			continue -- special kinds (gold presents) are placed separately
+		end
 		roll -= k.Weight
 		if roll <= 0 then
 			return name
@@ -50,33 +53,30 @@ function Breakables.build()
 	local rng = Random.new(B.Seed)
 	local placed: { Vector3 } = {}
 	local tries = 0
-	while #entries < B.Count and tries < 2000 do
-		tries += 1
-		local base = Vector3.new(Track.Lip.X + rng:NextNumber(B.FirstX, B.LastX), 0, rng:NextNumber(-B.SpreadZ, B.SpreadZ))
-		local ok = true
+	local function free(base: Vector3): boolean
 		for _, p in placed do
 			if (p - base).Magnitude < B.MinSpacing then
-				ok = false
-				break
+				return false
 			end
 		end
-		if not ok then
-			continue
-		end
+		return true
+	end
+	local function place(base: Vector3, kind: string)
 		table.insert(placed, base)
-		local kind = pickKind(rng)
 		local m = Instance.new("Model")
 		m.Name = kind
 		if kind == "Snowman" then
 			Models.snowman(m, base)
 		elseif kind == "Present" then
 			Models.present(m, base, rng)
+		elseif kind == "GoldPresent" then
+			Models.goldPresent(m, base, rng)
 		else
 			Models.christmasTree(m, base, rng)
 		end
 		m.Parent = folder
 		local parts: { [BasePart]: CFrame } = {}
-		for _, d in m:GetChildren() do
+		for _, d in m:GetDescendants() do
 			if d:IsA("BasePart") then
 				parts[d] = d.CFrame
 			end
@@ -89,6 +89,25 @@ function Breakables.build()
 			broken = false,
 			parts = parts,
 		})
+	end
+	-- Gold presents first, far out (the furthest zones pay best).
+	local gold = 0
+	while gold < B.GoldCount and tries < 2000 do
+		tries += 1
+		local base = Vector3.new(Track.Lip.X + rng:NextNumber(B.GoldFrom, B.LastX + 150), 0, rng:NextNumber(-B.SpreadZ, B.SpreadZ))
+		if free(base) then
+			place(base, "GoldPresent")
+			gold += 1
+		end
+	end
+	local normal = 0
+	while normal < B.Count and tries < 4000 do
+		tries += 1
+		local base = Vector3.new(Track.Lip.X + rng:NextNumber(B.FirstX, B.LastX), 0, rng:NextNumber(-B.SpreadZ, B.SpreadZ))
+		if free(base) then
+			place(base, pickKind(rng))
+			normal += 1
+		end
 	end
 end
 
@@ -130,7 +149,7 @@ local function segmentDistance(a: Vector3, b: Vector3, c: Vector3): number
 	return (a + ab * t - c).Magnitude
 end
 
-export type Hit = { kind: string, coins: number, position: Vector3 }
+export type Hit = { kind: string, coins: number, zone: number, position: Vector3 }
 
 -- Check a moving point (last frame -> this frame). Returns what it smashed.
 function Breakables.sweep(from: Vector3, to: Vector3, dt: number): { Hit }
@@ -142,7 +161,8 @@ function Breakables.sweep(from: Vector3, to: Vector3, dt: number): { Hit }
 		end
 		if segmentDistance(from, to, e.center) <= e.radius + B.HitMargin then
 			smash(e, vel)
-			table.insert(hits, { kind = e.kind, coins = B.Kinds[e.kind].Coins, position = e.center })
+			local zone = Config.zoneMultiplier(e.center.X - Track.Lip.X)
+			table.insert(hits, { kind = e.kind, coins = math.floor(B.Kinds[e.kind].Coins * zone), zone = zone, position = e.center })
 		end
 	end
 	return hits

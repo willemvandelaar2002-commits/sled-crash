@@ -20,7 +20,7 @@ local GREY = C(120, 128, 140)
 
 local UpgradeUI = {}
 
-local ORDER = { "Sled", "Ramp" }
+local ORDER = Config.UpgradeOrder
 
 local function bold(parent: Instance, props: { [string]: any }, thickness: number?): TextLabel
 	local l = Instance.new("TextLabel")
@@ -41,6 +41,9 @@ local function statText(name: string, level: number): string
 		return string.format("%s  %d > %d", Config.Upgrades.Sled.Stat, math.floor(Config.topSpeed(level)), math.floor(Config.topSpeed(level + 1)))
 	end
 	local def = Config.Upgrades[name]
+	if name == "Glide" then
+		return string.format("%s  x%.2f > x%.2f", def.Stat, 1 - Config.glide(level), 1 - Config.glide(level + 1))
+	end
 	return string.format("%s  x%.1f > x%.1f", def.Stat, Config.multiplier(name, level), Config.multiplier(name, level + 1))
 end
 

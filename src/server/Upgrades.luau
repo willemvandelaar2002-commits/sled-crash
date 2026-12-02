@@ -25,7 +25,8 @@ local DEFAULTS = {
 	Schema = SCHEMA,
 	Coins = 0,
 	Best = 0,
-	Upgrades = { Sled = 0, Ramp = 0 },
+	Upgrades = { Sled = 0, Ramp = 0, Glide = 0 },
+	Sleds = { Owned = { Wooden = true }, Equipped = "Wooden" },
 	Stats = { Runs = 0, TotalDistance = 0, Smashes = 0 },
 }
 
@@ -48,7 +49,7 @@ local function sanitize(data: any): any
 	if typeof(data.Schema) ~= "number" then
 		data.Schema = SCHEMA
 	end
-	for _, k in { "Upgrades", "Stats" } do
+	for _, k in { "Upgrades", "Stats", "Sleds" } do
 		if typeof(data[k]) ~= "table" then
 			data[k] = {}
 		end
@@ -60,6 +61,20 @@ local function sanitize(data: any): any
 	end
 	for k in DEFAULTS.Stats do
 		data.Stats[k] = count(data.Stats[k])
+	end
+	-- sleds: only known ids, always the free one, equipped must be owned
+	local owned = {}
+	if typeof(data.Sleds.Owned) == "table" then
+		for id, v in data.Sleds.Owned do
+			if v == true and Config.sledType(id).Id == id then
+				owned[id] = true
+			end
+		end
+	end
+	owned[Config.SledTypes[1].Id] = true
+	data.Sleds.Owned = owned
+	if typeof(data.Sleds.Equipped) ~= "string" or not owned[data.Sleds.Equipped] then
+		data.Sleds.Equipped = Config.SledTypes[1].Id
 	end
 	return data
 end
@@ -99,6 +114,14 @@ local function mirror(player: Player, data: any)
 	for name in Config.Upgrades do
 		player:SetAttribute(name .. "Level", data.Upgrades[name])
 	end
+	local owned = {}
+	for _, t in Config.SledTypes do
+		if data.Sleds.Owned[t.Id] then
+			table.insert(owned, t.Id)
+		end
+	end
+	player:SetAttribute("OwnedSleds", table.concat(owned, ","))
+	player:SetAttribute("Sled", data.Sleds.Equipped)
 end
 
 function Upgrades.isLoaded(player: Player): boolean
@@ -142,6 +165,50 @@ end
 function Upgrades.level(player: Player, name: string): number
 	local data = DataService.get(player)
 	return if data then data.Upgrades[name] or 0 else 0
+end
+
+function Upgrades.equippedSled(player: Player): string
+	local data = DataService.get(player)
+	return if data then data.Sleds.Equipped else Config.SledTypes[1].Id
+end
+
+local function onSledShop(player: Player, action: unknown, id: unknown)
+	if (action ~= "Buy" and action ~= "Equip") or typeof(id) ~= "string" then
+		return
+	end
+	local def = Config.sledType(id)
+	if def.Id ~= id then
+		return -- unknown sled
+	end
+	local data = DataService.get(player)
+	if not data then
+		return
+	end
+	local now = os.clock()
+	if now - (lastBuy[player] or 0) < 0.2 then
+		return
+	end
+	lastBuy[player] = now
+	local state = player:GetAttribute("RunState")
+	if state == "Sledding" or state == "Flying" then
+		Net.event("Notice"):FireClient(player, "Change sleds after your run")
+		return
+	end
+	if action == "Buy" then
+		if data.Sleds.Owned[id] then
+			return
+		end
+		if data.Coins < def.Price then
+			Net.event("Notice"):FireClient(player, "Not enough coins")
+			return
+		end
+		data.Coins -= def.Price
+		data.Sleds.Owned[id] = true
+	elseif not data.Sleds.Owned[id] then
+		return -- can't equip what you don't own
+	end
+	data.Sleds.Equipped = id -- buying equips it straight away
+	mirror(player, data)
 end
 
 local function onBuy(player: Player, name: unknown)
@@ -189,6 +256,7 @@ function Upgrades.start()
 		lastBuy[p] = nil
 	end)
 	Net.event("Buy").OnServerEvent:Connect(onBuy)
+	Net.event("SledShop").OnServerEvent:Connect(onSledShop)
 end
 
 return Upgrades

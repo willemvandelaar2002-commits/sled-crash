@@ -30,7 +30,8 @@ the 1500-stud snowfield → distance + smashes → coins → upgrade Sled / Ramp
 | `src/server/Breakables.luau` | snowmen, presents, trees: smash + respawn |
 | `src/server/Upgrades.luau` | player progress on the saved profile: coins, best, levels, stats; purchases |
 | `src/server/Kit/DataService.luau` | saving (from Crush It's kit): session lock, retries, autosave, BindToClose |
-| `src/server/Models.luau` | part-built sled, snowman, present, Christmas tree, pines, arch, flags |
+| `src/shared/Models.luau` | part-built sleds (5 styles), snowman, presents, gold present, Christmas tree, pines, arch, flags |
+| `src/client/SledShop.luau` | SLEDS button + shop window with 3D previews |
 | `src/shared/Kit/Style.luau` | Crush It's UI kit (panels, buttons, bold text) |
 | `src/client/Juice.luau` | FOV, speed lines, launch punch, impact shake, smash bursts |
 | `src/client/Ambience.luau` | snowfall |
@@ -44,6 +45,15 @@ The server owns run state, coins, upgrades, smashes and the final distance
 and `Buy`. A player's character (and the sled welded to it) is simulated by
 that player's client, so the sled's movers, steering and the ragdoll state
 change run there.
+
+## Progression
+
+- Upgrades (coins, x1.6 price per level): Faster Sled (+8% speed), Bigger Ramp
+  (+10% launch), Glider (-3% gravity in flight per level, max 15).
+- Sleds (bought once, equip any owned): Wooden, Racer, Bobsled, Rocket Sled,
+  Golden Sled; each multiplies speed and launch (`Config.SledTypes`).
+- Smash coins grow with distance: x1.5 per 250 m past the lip; 8 gold presents
+  (150 coins) sit past 800 m.
 
 ## Saving
 

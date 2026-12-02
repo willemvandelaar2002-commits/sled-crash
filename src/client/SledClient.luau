@@ -112,6 +112,24 @@ local function goLimp(character: Model, velocity: Vector3)
 			d.AssemblyLinearVelocity = velocity
 		end
 	end
+	-- Glider: an upward force on every body part cancels part of gravity while flying.
+	local glide = (character:GetAttribute("Glide") :: number?) or 0
+	if glide > 0 then
+		for _, d in character:GetDescendants() do
+			if d:IsA("BasePart") and not d.Massless then
+				local att = Instance.new("Attachment")
+				att.Name = "GlideAttachment"
+				att.Parent = d
+				local f = Instance.new("VectorForce")
+				f.Name = "Glide"
+				f.Attachment0 = att
+				f.RelativeTo = Enum.ActuatorRelativeTo.World
+				f.ApplyAtCenterOfMass = true
+				f.Force = Vector3.new(0, d.Mass * Workspace.Gravity * glide, 0)
+				f.Parent = d
+			end
+		end
+	end
 	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if root then
 		root.AssemblyAngularVelocity = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * spin
@@ -187,7 +205,8 @@ local function startSledding(character: Model)
 		lv.PlaneVelocity = Vector2.new(speed, sideways)
 		if root.Position.X >= Track.Lip.X - 0.5 then
 			local rampLevel = (character:GetAttribute("RampLevel") :: number?) or 0
-			launch(character, sled, Config.launchVelocity(speed, sideways, rampLevel))
+			local sledId = character:GetAttribute("SledId") :: string?
+			launch(character, sled, Config.launchVelocity(speed, sideways, rampLevel, sledId))
 		end
 	end)
 end

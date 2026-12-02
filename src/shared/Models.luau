@@ -54,12 +54,13 @@ end
 
 ------------------------------------------------------------------ sled
 
--- Dresses the (invisible) physics base with a wooden sled: deck, runners,
--- struts, curled front and a rope. All massless, non-colliding, welded to the base.
-function Models.dressSled(base: BasePart, color: Color3)
+-- Dresses the (invisible) physics base as one of the sled types (Config.SledTypes):
+-- shared runners + struts, then a body per Style. All massless, non-colliding,
+-- welded to the base. `look` = { Style, Color, Trim }.
+function Models.dressSled(base: BasePart, look: { [string]: any })
 	local s = base.Size
 	local cf = base.CFrame
-	local function add(shape: Enum.PartType | string, size: Vector3, offset: CFrame, c: Color3, material: Enum.Material?)
+	local function add(shape: Enum.PartType | string, size: Vector3, offset: CFrame, c: Color3, material: Enum.Material?, extra: PartProps?): BasePart
 		local p = part(base, shape, size, cf * offset, c, {
 			Anchored = false,
 			Massless = true,
@@ -67,34 +68,98 @@ function Models.dressSled(base: BasePart, color: Color3)
 			CollisionGroup = base.CollisionGroup,
 			Material = material or SMOOTH,
 		})
+		if extra then
+			for k, v in extra do
+				(p :: any)[k] = v
+			end
+		end
 		local w = Instance.new("WeldConstraint")
 		w.Part0 = base
 		w.Part1 = p
 		w.Parent = p
+		return p
 	end
-	local wood = color
-	local dark = C(60, 64, 78)
-	-- deck: three planks
-	for i = -1, 1 do
-		add(Enum.PartType.Block, Vector3.new(s.X - 0.6, 0.28, s.Z / 3 - 0.08), CFrame.new(-0.2, 0.2, i * s.Z / 3), if i == 0 then wood:Lerp(Color3.new(1, 1, 1), 0.12) else wood, Enum.Material.Wood)
-	end
-	-- runners + struts
+	local style = look.Style or "Wood"
+	local color, trim = look.Color, look.Trim
+	local gold = style == "Gold"
+	local metal = if gold then C(255, 215, 90) else C(60, 64, 78)
+	local metalMat = if gold then Enum.Material.Foil else Enum.Material.Metal
+
+	-- runners + struts + front curls (every sled)
 	for _, z in { -s.Z / 2 + 0.25, s.Z / 2 - 0.25 } do
-		add(Enum.PartType.Block, Vector3.new(s.X + 0.4, 0.22, 0.3), CFrame.new(0.1, -0.29, z), dark, Enum.Material.Metal)
+		add(Enum.PartType.Block, Vector3.new(s.X + 0.4, 0.22, 0.3), CFrame.new(0.1, -0.29, z), metal, metalMat)
 		for _, x in { -s.X / 2 + 0.8, 0, s.X / 2 - 1 } do
-			add(Enum.PartType.Block, Vector3.new(0.25, 0.35, 0.25), CFrame.new(x, -0.05, z), dark, Enum.Material.Metal)
+			add(Enum.PartType.Block, Vector3.new(0.25, 0.35, 0.25), CFrame.new(x, -0.05, z), metal, metalMat)
 		end
-		-- runner curls up at the front
-		add(Enum.PartType.Cylinder, Vector3.new(0.3, 1.1, 1.1), CFrame.new(s.X / 2 + 0.35, 0.15, z) * CFrame.Angles(0, math.pi / 2, 0), dark, Enum.Material.Metal)
+		add(Enum.PartType.Cylinder, Vector3.new(0.3, 1.1, 1.1), CFrame.new(s.X / 2 + 0.35, 0.15, z) * CFrame.Angles(0, math.pi / 2, 0), metal, metalMat)
+	end
+
+	if style == "Bob" then
+		-- a closed shell with a rounded nose and a stripe
+		add(Enum.PartType.Block, Vector3.new(s.X - 0.4, 0.9, s.Z), CFrame.new(-0.2, 0.45, 0), color)
+		for _, z in { -s.Z / 2 + 0.12, s.Z / 2 - 0.12 } do
+			add(Enum.PartType.Block, Vector3.new(s.X - 1.6, 0.7, 0.24), CFrame.new(-0.6, 1.2, z), color)
+			add(Enum.PartType.Block, Vector3.new(s.X - 1.6, 0.2, 0.26), CFrame.new(-0.6, 1.0, z), trim)
+		end
+		add(Enum.PartType.Ball, Vector3.new(2.2, 1.6, s.Z), CFrame.new(s.X / 2 - 0.4, 0.7, 0), color)
+		add(Enum.PartType.Block, Vector3.new(0.5, 0.9, s.Z), CFrame.new(-s.X / 2 + 0.25, 1.1, 0), color)
+		return
+	end
+
+	-- plank / panel deck
+	local deckMat = if style == "Wood" then Enum.Material.Wood else SMOOTH
+	for i = -1, 1 do
+		local c = if i == 0 then (if style == "Wood" then color:Lerp(Color3.new(1, 1, 1), 0.12) else trim) else color
+		add(Enum.PartType.Block, Vector3.new(s.X - 0.6, 0.28, s.Z / 3 - 0.08), CFrame.new(-0.2, 0.2, i * s.Z / 3), c, if gold then Enum.Material.Foil else deckMat)
 	end
 	-- curled front board
-	add("Wedge", Vector3.new(s.Z - 0.1, 0.9, 1.2), CFrame.new(s.X / 2 - 0.2, 0.6, 0) * CFrame.Angles(0, math.pi / 2, 0), wood, Enum.Material.Wood)
+	add("Wedge", Vector3.new(s.Z - 0.1, 0.9, 1.2), CFrame.new(s.X / 2 - 0.2, 0.6, 0) * CFrame.Angles(0, math.pi / 2, 0), color, if gold then Enum.Material.Foil else deckMat)
 	-- side rails
 	for _, z in { -s.Z / 2 + 0.1, s.Z / 2 - 0.1 } do
-		add(Enum.PartType.Block, Vector3.new(s.X - 1.4, 0.2, 0.2), CFrame.new(-0.4, 0.55, z), C(250, 230, 180), Enum.Material.Wood)
+		add(Enum.PartType.Block, Vector3.new(s.X - 1.4, 0.2, 0.2), CFrame.new(-0.4, 0.55, z), trim, if style == "Wood" then Enum.Material.Wood else SMOOTH)
 	end
-	-- rope loop at the front
-	add(Enum.PartType.Block, Vector3.new(0.15, 0.15, s.Z - 0.4), CFrame.new(s.X / 2 + 0.2, 1.05, 0), C(235, 205, 120))
+
+	if style == "Wood" then
+		add(Enum.PartType.Block, Vector3.new(0.15, 0.15, s.Z - 0.4), CFrame.new(s.X / 2 + 0.2, 1.05, 0), C(235, 205, 120))
+	elseif style == "Racer" then
+		-- windshield + fins
+		add(Enum.PartType.Block, Vector3.new(0.15, 0.8, s.Z - 0.6), CFrame.new(s.X / 2 - 0.9, 0.95, 0) * CFrame.Angles(0, 0, -0.5), C(170, 220, 255), SMOOTH, { Transparency = 0.4 })
+		for _, z in { -s.Z / 2 + 0.2, s.Z / 2 - 0.2 } do
+			add("Wedge", Vector3.new(0.15, 0.9, 1.2), CFrame.new(-s.X / 2 + 0.6, 0.8, z) * CFrame.Angles(0, -math.pi / 2, 0), trim)
+		end
+	elseif style == "Rocket" then
+		-- twin boosters with glowing exhaust
+		for _, z in { -0.75, 0.75 } do
+			add(Enum.PartType.Cylinder, Vector3.new(2.2, 0.9, 0.9), CFrame.new(-s.X / 2 + 0.6, 0.75, z), C(200, 205, 215), Enum.Material.Metal)
+			add(Enum.PartType.Cylinder, Vector3.new(0.3, 0.7, 0.7), CFrame.new(-s.X / 2 - 0.55, 0.75, z), trim, Enum.Material.Neon)
+		end
+		local att = Instance.new("Attachment")
+		att.Position = Vector3.new(-s.X / 2 - 0.8, 0.75, 0)
+		att.Parent = base
+		local fire = Instance.new("ParticleEmitter")
+		fire.Texture = "rbxasset://textures/particles/fire_main.dds"
+		fire.Color = ColorSequence.new(C(255, 200, 80), C(255, 80, 30))
+		fire.Size = NumberSequence.new(0.8, 0.1)
+		fire.Lifetime = NumberRange.new(0.15, 0.3)
+		fire.Speed = NumberRange.new(6, 10)
+		fire.EmissionDirection = Enum.NormalId.Left -- out of the back (-X)
+		fire.Rate = 60
+		fire.LightEmission = 1
+		fire.Parent = att
+	elseif gold then
+		local att = Instance.new("Attachment")
+		att.Parent = base
+		local sparkle = Instance.new("ParticleEmitter")
+		sparkle.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		sparkle.Color = ColorSequence.new(C(255, 230, 120))
+		sparkle.Size = NumberSequence.new(0.4, 0)
+		sparkle.Lifetime = NumberRange.new(0.5, 1)
+		sparkle.Speed = NumberRange.new(1, 3)
+		sparkle.SpreadAngle = Vector2.new(180, 180)
+		sparkle.Rate = 20
+		sparkle.LightEmission = 1
+		sparkle.Parent = att
+	end
 end
 
 ------------------------------------------------------------------ breakables
@@ -143,6 +208,36 @@ function Models.present(m: Model, base: Vector3, rng: Random)
 	part(m, Enum.PartType.Ball, Vector3.new(1.6, 0.9, 0.7), top * CFrame.new(-0.6, 0, 0) * CFrame.Angles(0, 0, 0.5), ribbon)
 	part(m, Enum.PartType.Ball, Vector3.new(1.6, 0.9, 0.7), top * CFrame.new(0.6, 0, 0) * CFrame.Angles(0, 0, -0.5), ribbon)
 	part(m, Enum.PartType.Ball, Vector3.one * 0.7, top, ribbon)
+end
+
+-- Rare gold present far out: shiny, glowing ribbon, sparkles.
+function Models.goldPresent(m: Model, base: Vector3, rng: Random)
+	local size = 4.6
+	local c = CFrame.new(base + Vector3.new(0, size / 2, 0)) * CFrame.Angles(0, math.rad(rng:NextNumber(0, 90)), 0)
+	local box = part(m, Enum.PartType.Block, Vector3.one * size, c, C(255, 200, 50), { Material = Enum.Material.Foil })
+	local ribbon = C(255, 80, 120)
+	part(m, Enum.PartType.Block, Vector3.new(size + 0.15, size + 0.15, 0.7), c, ribbon, { Material = Enum.Material.Neon })
+	part(m, Enum.PartType.Block, Vector3.new(0.7, size + 0.15, size + 0.15), c, ribbon, { Material = Enum.Material.Neon })
+	local top = c * CFrame.new(0, size / 2 + 0.5, 0)
+	part(m, Enum.PartType.Ball, Vector3.new(1.8, 1, 0.8), top * CFrame.new(-0.7, 0, 0) * CFrame.Angles(0, 0, 0.5), ribbon, { Material = Enum.Material.Neon })
+	part(m, Enum.PartType.Ball, Vector3.new(1.8, 1, 0.8), top * CFrame.new(0.7, 0, 0) * CFrame.Angles(0, 0, -0.5), ribbon, { Material = Enum.Material.Neon })
+	local att = Instance.new("Attachment")
+	att.Parent = box
+	local sparkle = Instance.new("ParticleEmitter")
+	sparkle.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	sparkle.Color = ColorSequence.new(C(255, 235, 140))
+	sparkle.Size = NumberSequence.new(0.7, 0)
+	sparkle.Lifetime = NumberRange.new(0.8, 1.4)
+	sparkle.Speed = NumberRange.new(2, 4)
+	sparkle.SpreadAngle = Vector2.new(180, 180)
+	sparkle.Rate = 12
+	sparkle.LightEmission = 1
+	sparkle.Parent = att
+	local light = Instance.new("PointLight")
+	light.Color = C(255, 220, 120)
+	light.Range = 14
+	light.Brightness = 1.5
+	light.Parent = box
 end
 
 local ORNAMENTS = { C(255, 60, 60), C(255, 215, 60), C(80, 160, 255), C(255, 120, 220) }

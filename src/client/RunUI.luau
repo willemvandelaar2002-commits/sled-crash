@@ -463,16 +463,22 @@ function RunUI.start()
 	onState()
 
 	------------------------------------------------------------------ smash pop-ups
-	local SMASH_COLORS = { Snowman = C(220, 240, 255), Present = C(255, 120, 170), Tree = C(120, 230, 110) }
+	local SMASH_COLORS = { Snowman = C(220, 240, 255), Present = C(255, 120, 170), Tree = C(120, 230, 110), GoldPresent = C(255, 215, 60) }
+	local SMASH_NAMES = { Snowman = "SNOWMAN", Present = "PRESENT", Tree = "TREE", GoldPresent = "GOLD PRESENT" }
 	Net.event("Smashed").OnClientEvent:Connect(function(h: any)
 		RunUI.play(if h.kind == "Snowman" then "SmashSoft" else "SmashWood", 0.7)
+		if h.kind == "GoldPresent" then
+			RunUI.play("Record", 0.4)
+		end
 		local x = 0.5 + (math.random() - 0.5) * 0.3
 		local y = 0.42 + (math.random() - 0.5) * 0.12
 		local pop = bold(gui, {
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(x, y),
 			Size = UDim2.fromOffset(300, 64),
-			Text = string.format("%s! +%d", string.upper(h.kind), h.coins),
+			Text = if (h.zone or 1) > 1
+				then string.format("%s! +%d  x%.1f", SMASH_NAMES[h.kind] or h.kind, h.coins, h.zone)
+				else string.format("%s! +%d", SMASH_NAMES[h.kind] or h.kind, h.coins),
 			TextColor3 = SMASH_COLORS[h.kind] or Color3.new(1, 1, 1),
 			Rotation = (math.random() - 0.5) * 16,
 			ZIndex = 10,
