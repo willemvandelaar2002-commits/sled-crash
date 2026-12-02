@@ -16,6 +16,7 @@ local Engine = game:GetService("RunService")
 
 local Track = require(ReplicatedStorage.Shared.Track)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Course = require(ReplicatedStorage.Shared.Course)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Style = require(ReplicatedStorage.Shared.Kit.Style)
 local Pickups = require(script.Parent.Pickups)
@@ -537,7 +538,7 @@ function RunUI.start()
 		end)
 	end
 
-	-- slope coins: one running "+N" that resets after a short pause
+	-- coins: one running "+N" that resets after a short pause
 	local coinSum, coinShown, lastCoinSound = 0, 0, 0
 	local coinPop = bold(gui, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -548,8 +549,8 @@ function RunUI.start()
 		Visible = false,
 		ZIndex = 10,
 	}, 3)
-	Pickups.Collected:Connect(function()
-		coinSum += Config.Course.CoinValue
+	Pickups.Collected:Connect(function(i: number)
+		coinSum += Course.Value[i] or Config.Course.CoinValue
 		coinShown += 1
 		local id = coinShown
 		coinPop.Text = "+" .. coinSum

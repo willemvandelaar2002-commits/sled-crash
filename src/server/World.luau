@@ -360,6 +360,26 @@ local function buildPads()
 	end
 end
 
+-- Bounce pads on the snowfield (Course.FieldPads): the mesh if there is one, else a glowing disc.
+-- A neon ring under each makes them easy to aim for from the air.
+local function buildFieldPads()
+	local pads = Instance.new("Folder")
+	pads.Name = "BouncePads"
+	pads.Parent = map
+	local r = Config.Field.PadRadius
+	for _, c in Course.FieldPads do
+		local flat = CFrame.new(c) * CFrame.Angles(0, 0, math.pi / 2) -- cylinders run along X; this lays them flat
+		part({ Name = "PadRing", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, r * 2 + 3, r * 2 + 3), CFrame = flat * CFrame.new(0.1, 0, 0), Color = Color3.fromRGB(255, 150, 40), Material = Enum.Material.Neon, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false, Parent = pads })
+		local mesh = Models.prop(pads, "Bounce_Pad", c, 2, Vector3.xAxis)
+		if mesh then
+			local _, size = mesh:GetBoundingBox()
+			mesh:ScaleTo(mesh:GetScale() * (r * 2) / math.max(size.X, size.Z, 0.1))
+		else
+			part({ Name = "Pad", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, r * 2, r * 2), CFrame = flat * CFrame.new(0.5, 0, 0), Color = GOLD, Material = Enum.Material.Neon, CanCollide = false, CanQuery = false, CanTouch = false, Parent = pads })
+		end
+	end
+end
+
 -- Zone gates, igloos, ice canyon, crystals, rocks.
 local function buildZones()
 	local zones = Instance.new("Folder")
@@ -603,6 +623,7 @@ function World.build()
 	buildTerrain() -- first: trees and rocks are placed on its surface
 	decorate()
 	buildPads()
+	buildFieldPads()
 	buildZones()
 	lighting()
 	World.LaunchZone = map:FindFirstChild("LaunchZone") :: Part
