@@ -8,9 +8,11 @@
 --               and again (more bones, more air time).
 --   TORPEDO     straight, arms overhead, head along the flight path: a burst
 --               of speed and a slippery body that skims far on landing.
--- A pose re-enables the body's joints and drives them to the pose shape
--- (Motor6D or AnimationConstraint .Transform); going limp hands the body back
--- to the ragdoll sockets. Eagle releases on touchdown, Cannonball and Torpedo
+-- A pose adds "muscles": one AlignOrientation per joint (on the ragdoll's own
+-- ball sockets) pulling each limb to the pose shape, springy rather than rigid.
+-- They only exist on this client, so they never fight the server's ragdoll
+-- state (re-enabling the joints did: the server's "joints off" replicated over
+-- it). Going limp removes them. Eagle releases on touchdown, Cannonball and Torpedo
 -- once they've slowed down. A/D steers a little in every pose.
 -- Poses unlock with zones (Config.Poses[*].UnlockZone); the server clamps the
 -- result anyway, its distance cap allows for the Eagle and the Torpedo.
@@ -22,7 +24,6 @@ local Workspace = game:GetService("Workspace")
 local Engine = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
-local Ragdoll = require(ReplicatedStorage.Shared.Ragdoll)
 local SledClient = require(script.Parent.SledClient)
 
 local player = Players.LocalPlayer
@@ -72,14 +73,17 @@ local function unlocked(name: string): boolean
 end
 AirControl.unlocked = unlocked
 
+type Joint = { name: string, part0: BasePart, part1: BasePart, c0: CFrame, c1: CFrame }
 type State = {
 	character: Model,
 	root: BasePart,
-	joints: { Instance },
+	joints: { Joint },
+	parts: { BasePart },
 	pose: string?,
 	movers: { Instance },
 	boosted: boolean,
 	touched: boolean,
+	poseSince: number,
 	mass: number,
 	original: { [BasePart]: PhysicalProperties? },
 	conn: RBXScriptConnection?,
@@ -87,8 +91,19 @@ type State = {
 local state: State? = nil
 local queued: string? = nil -- picked on the slope, applied at the lip
 
-local function isJoint(d: Instance): boolean
-	return (d:IsA("Motor6D") or d:IsA("AnimationConstraint")) and d.Name ~= "Root" and d.Name ~= "RootJoint"
+local function jointOf(d: Instance): Joint?
+	if d.Name == "Root" or d.Name == "RootJoint" then
+		return nil
+	end
+	if d:IsA("Motor6D") and d.Part0 and d.Part1 then
+		return { name = d.Name, part0 = d.Part0, part1 = d.Part1, c0 = d.C0, c1 = d.C1 }
+	elseif d:IsA("AnimationConstraint") then
+		local a0, a1 = d.Attachment0, d.Attachment1
+		if a0 and a1 and a0.Parent and a1.Parent and a0.Parent:IsA("BasePart") and a1.Parent:IsA("BasePart") then
+			return { name = d.Name, part0 = a0.Parent :: BasePart, part1 = a1.Parent :: BasePart, c0 = a0.CFrame, c1 = a1.CFrame }
+		end
+	end
+	return nil
 end
 
 local function clearMovers(s: State)
@@ -117,11 +132,51 @@ end
 local function goLimp(s: State)
 	s.pose = nil
 	clearMovers(s)
-	for _, j in s.joints do
-		(j :: any).Transform = CFrame.identity
-	end
-	Ragdoll.set(s.character, true) -- joints off, sockets on
 	changedEvent:Fire(nil)
+end
+
+-- Muscles: pull every joint to the pose shape (joints not in the shape: straight).
+local function addMuscles(s: State, shape: { [string]: CFrame })
+	for _, j in s.joints do
+		local target = Instance.new("Attachment")
+		target.Name = "PoseTarget_" .. j.name
+		target.CFrame = j.c0 * (shape[j.name] or CFrame.identity)
+		target.Parent = j.part0
+		local limb = Instance.new("Attachment")
+		limb.Name = "PoseLimb_" .. j.name
+		limb.CFrame = j.c1
+		limb.Parent = j.part1
+		local muscle = Instance.new("AlignOrientation")
+		muscle.Name = "PoseMuscle_" .. j.name
+		muscle.Mode = Enum.OrientationAlignmentMode.TwoAttachment
+		muscle.Attachment0 = limb -- this one is turned ...
+		muscle.Attachment1 = target -- ... to match this one
+		muscle.ReactionTorqueEnabled = true
+		muscle.MaxTorque = 4e4
+		muscle.Responsiveness = 45
+		muscle.Parent = j.part1
+		table.insert(s.movers, target)
+		table.insert(s.movers, limb)
+		table.insert(s.movers, muscle)
+	end
+end
+
+-- One force per body part (lift + air steering), so the whole body moves evenly.
+local function addForces(s: State)
+	for _, part in s.parts do
+		local att = Instance.new("Attachment")
+		att.Name = "PoseForceAttachment"
+		att.Parent = part
+		local f = Instance.new("VectorForce")
+		f.Name = "PoseForce"
+		f.Attachment0 = att
+		f.RelativeTo = Enum.ActuatorRelativeTo.World
+		f.ApplyAtCenterOfMass = true
+		f.Force = Vector3.zero
+		f.Parent = part
+		table.insert(s.movers, att)
+		table.insert(s.movers, f)
+	end
 end
 
 local function setPose(name: string?)
@@ -136,13 +191,8 @@ local function setPose(name: string?)
 	clearMovers(s)
 	s.pose = name
 	s.touched = false
-	Ragdoll.set(s.character, false) -- sockets off, joints on: the body takes the pose shape
-	-- keep limbs colliding while posed (Ragdoll.set(false) turns that off)
-	for _, d in s.character:GetChildren() do
-		if d:IsA("BasePart") and d.Name ~= "HumanoidRootPart" then
-			d.CanCollide = true
-		end
-	end
+	s.poseSince = os.clock()
+	addMuscles(s, SHAPES[name])
 	local att = s.root:FindFirstChild("PoseAttachment") :: Attachment? or Instance.new("Attachment")
 	att.Name = "PoseAttachment"
 	att.Parent = s.root
@@ -175,15 +225,8 @@ local function setPose(name: string?)
 			end
 		end
 	end
-	-- one force for lift (Eagle) and air steering (all poses)
-	local force = Instance.new("VectorForce")
-	force.Name = "PoseForce"
-	force.Attachment0 = att
-	force.RelativeTo = Enum.ActuatorRelativeTo.World
-	force.ApplyAtCenterOfMass = true
-	force.Force = Vector3.zero
-	force.Parent = s.root
-	table.insert(s.movers, force)
+	table.insert(s.movers, att)
+	addForces(s)
 	changedEvent:Fire(name)
 end
 AirControl.setPose = setPose
@@ -211,21 +254,26 @@ local function start(character: Model)
 	if not root then
 		return
 	end
-	local joints = {}
+	local joints: { Joint } = {}
+	local parts: { BasePart } = {}
 	local mass = 0
 	for _, d in character:GetDescendants() do
-		if isJoint(d) then
-			table.insert(joints, d)
-		elseif d:IsA("BasePart") and not d.Massless then
+		local j = jointOf(d)
+		if j then
+			table.insert(joints, j)
+		end
+	end
+	for _, d in character:GetChildren() do
+		if d:IsA("BasePart") and not d.Massless then
+			table.insert(parts, d)
 			mass += d.Mass
 		end
 	end
-	local s: State = { character = character, root = root, joints = joints, pose = nil, movers = {}, boosted = false, touched = false, mass = mass, original = {}, conn = nil }
+	local s: State = { character = character, root = root, joints = joints, parts = parts, pose = nil, movers = {}, boosted = false, touched = false, poseSince = 0, mass = mass, original = {}, conn = nil }
 	state = s
 	flightEvent:Fire(true)
 	local map = Workspace:FindFirstChild("Map")
 	groundParams.FilterDescendantsInstances = if map then { map } else {}
-	local airSteerForce: VectorForce? = nil
 
 	if queued and unlocked(queued) then
 		local q = queued
@@ -243,14 +291,10 @@ local function start(character: Model)
 		local horiz = Vector3.new(v.X, 0, v.Z)
 		local onGround = Workspace:Raycast(root.Position, Vector3.new(0, -4.5, 0), groundParams) ~= nil
 		local pose = s.pose
-		-- hold the pose shape (the animator is stopped, so nothing else writes these)
 		if pose then
-			local shape = SHAPES[pose]
-			for _, j in s.joints do
-				(j :: any).Transform = shape[j.Name] or CFrame.identity
-			end
 			-- release: Eagle on touchdown, the others once slow
-			if onGround and (pose == "Eagle" or horiz.Magnitude < 40) then
+			-- (not in the first half second: at the lip the kicker is right below)
+			if onGround and os.clock() - s.poseSince > 0.5 and (pose == "Eagle" or horiz.Magnitude < 40) then
 				s.touched = true
 				goLimp(s)
 				return
@@ -270,33 +314,20 @@ local function start(character: Model)
 				end
 			end
 		end
-		-- lift + air steering (only in the air)
+		-- lift (Eagle) + air steering (any pose; limp gets its own forces on demand)
 		local steer = SledClient.steerInput()
-		local force = root:FindFirstChild("PoseForce") :: VectorForce?
-		if not force and steer ~= 0 and not onGround then
-			-- limp: still a little steering, through its own force
-			if not airSteerForce or not airSteerForce.Parent then
-				local att = root:FindFirstChild("PoseAttachment") :: Attachment? or Instance.new("Attachment")
-				att.Name = "PoseAttachment"
-				att.Parent = root
-				local f = Instance.new("VectorForce")
-				f.Name = "PoseForce"
-				f.Attachment0 = att
-				f.RelativeTo = Enum.ActuatorRelativeTo.World
-				f.ApplyAtCenterOfMass = true
-				f.Parent = root
-				table.insert(s.movers, f)
-				airSteerForce = f
-			end
-			force = airSteerForce
+		if not pose and steer ~= 0 and not onGround and not s.character:FindFirstChild("PoseForce", true) then
+			addForces(s)
 		end
-		if force then
-			local g = Workspace.Gravity
-			local lift = if pose == "Eagle" and not onGround then s.mass * g * P.Eagle.Lift else 0
-			local right = if horiz.Magnitude > 1 then horiz.Unit:Cross(Vector3.yAxis) else Vector3.zAxis
-			local steerMult = if pose == "Eagle" then P.Eagle.SteerMult else 1
-			local side = if onGround then 0 else steer * P.Steer * steerMult * s.mass
-			force.Force = Vector3.new(0, lift, 0) + right * side
+		local g = Workspace.Gravity
+		local right = if horiz.Magnitude > 1 then horiz.Unit:Cross(Vector3.yAxis) else Vector3.zAxis
+		local liftFrac = if pose == "Eagle" and not onGround then P.Eagle.Lift else 0
+		local steerAccel = if onGround then 0 else steer * P.Steer * (if pose == "Eagle" then P.Eagle.SteerMult else 1)
+		for _, part in s.parts do
+			local f = part:FindFirstChild("PoseForce") :: VectorForce?
+			if f then
+				f.Force = Vector3.new(0, part.Mass * g * liftFrac, 0) + right * (steerAccel * part.Mass)
+			end
 		end
 	end)
 end
