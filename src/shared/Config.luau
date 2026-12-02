@@ -36,8 +36,8 @@ Config.Sled = {
 
 -- Launch at the ramp lip.
 Config.Launch = {
-	Forward = 1.5, -- launch forward speed = sled speed x this x Ramp multiplier
-	Up = 0.8, -- launch up speed = sled speed x this x Ramp multiplier
+	Forward = 1.3, -- launch forward speed = sled speed x this x Ramp multiplier
+	Up = 1.0, -- launch up speed = sled speed x this x Ramp multiplier (higher arc = time for air poses)
 	Spin = 6, -- random tumble (rad/s) so no two crashes look the same
 	SledShare = 0.75, -- the empty sled gets this share of the launch
 }
@@ -80,6 +80,16 @@ Config.Course = {
 	PadSize = Vector3.new(10, 0.4, 10),
 	BoostAmount = 0.3,
 	BoostDecay = 0.18,
+}
+
+-- Air poses (client physics, keys 1-3 or the on-screen buttons; again = go limp).
+-- UnlockZone = index into Config.Zones that unlocks the pose (1 = from the start).
+Config.Poses = {
+	Order = { "Eagle", "Cannonball", "Torpedo" },
+	Steer = 40, -- sideways air control (studs/s^2) in any pose; x EagleSteer for the Eagle
+	Eagle = { Name = "EAGLE", Icon = "🦅", Key = Enum.KeyCode.One, UnlockZone = 1, Lift = 0.15, SteerMult = 2.5 },
+	Cannonball = { Name = "CANNON", Icon = "💣", Key = Enum.KeyCode.Two, UnlockZone = 2, Spin = 12, Bounce = 0.85 },
+	Torpedo = { Name = "TORPEDO", Icon = "🚀", Key = Enum.KeyCode.Three, UnlockZone = 3, Boost = 0.12, SkimFriction = 0.25 },
 }
 
 -- Air time: coins per second spent in the air (more than Min seconds at a time).

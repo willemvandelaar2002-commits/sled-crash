@@ -71,6 +71,18 @@ change run there.
   distance grows ~linearly: level 0 ~250 m, mid-game ~1.6 km, maxed ~5.8 km.
 - SLIDING NOW (top left) lists everyone on a run with their live distance.
 
+## Air poses
+
+Keys 1-3 or the buttons at the bottom; pick one on the slope and it snaps on
+at the lip; press again to go limp. `client/AirControl.luau`, numbers in
+`Config.Poses`:
+- EAGLE (from the start): spread, belly down, -15% gravity, strong A/D steer.
+- CANNON (Frozen Lake): tucked, spinning, very bouncy -> more impacts/bones.
+- TORPEDO (Igloo Village): straight, head first, +12% speed once, skims on landing.
+Poses are client-only "muscles" (an AlignOrientation per joint on the ragdoll
+sockets) - re-enabling the joints doesn't work, the server's ragdoll state
+replicates over it. A/D steers a little in any pose.
+
 ## Goals
 
 - The zones are the long-term goal. First time in a zone (checked by the

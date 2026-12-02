@@ -265,7 +265,7 @@ function RunUI.start()
 	local speedBox = make("Frame", {
 		Name = "Speed",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -40),
+		Position = UDim2.new(0.5, 0, 1, -128), -- above the pose buttons
 		Size = UDim2.fromOffset(360, 74),
 		BackgroundTransparency = 1,
 		Visible = false,
@@ -349,7 +349,7 @@ function RunUI.start()
 	zoneLabel.Visible = false
 	local airLabel = bold(gui, {
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -60),
+		Position = UDim2.new(0.5, 0, 1, -132), -- above the pose buttons
 		Size = UDim2.fromOffset(260, 36),
 		Text = "",
 		TextColor3 = C(150, 230, 255),
