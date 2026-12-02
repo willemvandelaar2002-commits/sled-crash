@@ -454,7 +454,7 @@ local function step(dt: number)
 			collectCoins(player, run, pos, 1, Course.FieldFirst - 1)
 			run.lastRoot = pos
 		elseif run.state == "Flying" then
-			-- Smashes: the body's path and the loose sled's path this frame.
+			-- snowfield coins along the path this frame
 			collectCoins(player, run, pos, Course.FieldFirst, #Course.Coins)
 			-- Bounce pads: the client throws the body; the server just allows the extra flight.
 			local pad = Course.fieldPadAt(pos, 6) or Course.fieldPadAt((pos + run.lastRoot) / 2, 6)
@@ -462,6 +462,7 @@ local function step(dt: number)
 				run.padsUsed[pad] = true
 				run.maxDistance += run.padAllowance
 			end
+			-- Smashes: the body's path and the loose sled's path this frame.
 			local hits = Breakables.sweep(run.lastRoot, pos, dt)
 			local sled = run.sled
 			if sled and run.lastSled then
