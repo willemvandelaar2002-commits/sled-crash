@@ -411,7 +411,7 @@ function RunUI.start()
 	local rSmashL, rSmashCoins = row(36, "Smashes")
 	local rBonesL, rBonesCoins = row(72, "Hall of Meat")
 	local rAirL, rAirCoins = row(108, "Air time")
-	local _, rPickCoins = row(144, "Slope coins")
+	local _, rPickCoins = row(144, "Coins")
 	make("Frame", { Position = UDim2.fromOffset(0, 184), Size = UDim2.new(1, 0, 0, 3), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.4, BorderSizePixel = 0, ZIndex = 5, Parent = rows })
 	local _, rTotal = row(192, "Total")
 	local rFooter = bold(result, {

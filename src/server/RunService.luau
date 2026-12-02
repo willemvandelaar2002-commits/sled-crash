@@ -103,10 +103,11 @@ local function addWings(character: Model, glideLevel: number)
 		return
 	end
 	local _, size = wings:GetBoundingBox()
-	local width = 5 + math.min(glideLevel, 10) * 0.45 -- studs from tip to tip
+	local width = 4 + math.min(glideLevel, 10) * 0.35 -- studs from tip to tip
 	wings:ScaleTo(wings:GetScale() * width / math.max(size.X, 0.1))
 	wings.Name = "GliderWings"
-	wings:PivotTo(torso.CFrame * CFrame.new(0, 0.4, torso.Size.Z / 2 + 0.25))
+	-- pivot is the bottom of the wings: start them at the small of the back so the head stays clear
+	wings:PivotTo(torso.CFrame * CFrame.new(0, -torso.Size.Y * 0.45, torso.Size.Z / 2 + 0.2))
 	for _, d in wings:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.Anchored = false
