@@ -124,15 +124,38 @@ Config.Bones = {
 -- Zones on the snowfield (From = studs past the lip). Friction < 1 = slippery.
 Config.Zones = {
 	{ Name = "Snowfield", From = 0, Material = Enum.Material.Snow, Color = Color3.fromRGB(240, 246, 255), Friction = 0.6 },
-	{ Name = "Frozen Lake", From = 400, Material = Enum.Material.Ice, Color = Color3.fromRGB(175, 220, 255), Friction = 0.15 },
-	{ Name = "Igloo Village", From = 800, Material = Enum.Material.Snow, Color = Color3.fromRGB(236, 242, 255), Friction = 0.6 },
-	{ Name = "Ice Canyon", From = 1300, Material = Enum.Material.Glacier, Color = Color3.fromRGB(200, 230, 255), Friction = 0.3 },
-	{ Name = "Pine Forest", From = 1900, Material = Enum.Material.Snow, Color = Color3.fromRGB(232, 244, 240), Friction = 0.6 },
-	{ Name = "Aurora Plains", From = 2600, Material = Enum.Material.Snow, Color = Color3.fromRGB(225, 235, 255), Friction = 0.5 },
-	{ Name = "Glacier Peaks", From = 3400, Material = Enum.Material.Glacier, Color = Color3.fromRGB(190, 225, 250), Friction = 0.3 },
-	{ Name = "Yeti Valley", From = 4300, Material = Enum.Material.Snow, Color = Color3.fromRGB(238, 240, 250), Friction = 0.6 },
-	{ Name = "North Pole", From = 5300, Material = Enum.Material.Snow, Color = Color3.fromRGB(250, 245, 245), Friction = 0.6 },
+	{ Name = "Frozen Lake", From = 400, Material = Enum.Material.Ice, Color = Color3.fromRGB(175, 220, 255), Friction = 0.15, Reward = 250, Trail = "Frost" },
+	{ Name = "Igloo Village", From = 800, Material = Enum.Material.Snow, Color = Color3.fromRGB(236, 242, 255), Friction = 0.6, Reward = 600, Trail = "Snow" },
+	{ Name = "Ice Canyon", From = 1300, Material = Enum.Material.Glacier, Color = Color3.fromRGB(200, 230, 255), Friction = 0.3, Reward = 1500, Trail = "Ice" },
+	{ Name = "Pine Forest", From = 1900, Material = Enum.Material.Snow, Color = Color3.fromRGB(232, 244, 240), Friction = 0.6, Reward = 3000, Trail = "Pine" },
+	{ Name = "Aurora Plains", From = 2600, Material = Enum.Material.Snow, Color = Color3.fromRGB(225, 235, 255), Friction = 0.5, Reward = 6000, Trail = "Aurora" },
+	{ Name = "Glacier Peaks", From = 3400, Material = Enum.Material.Glacier, Color = Color3.fromRGB(190, 225, 250), Friction = 0.3, Reward = 12000, Trail = "Glacier" },
+	{ Name = "Yeti Valley", From = 4300, Material = Enum.Material.Snow, Color = Color3.fromRGB(238, 240, 250), Friction = 0.6, Reward = 25000, Trail = "Yeti" },
+	{ Name = "North Pole", From = 5300, Material = Enum.Material.Snow, Color = Color3.fromRGB(250, 245, 245), Friction = 0.6, Reward = 50000, Trail = "Gold" },
 }
+
+-- Flight trails: the first one is free, every zone (after the first) unlocks one.
+-- Colors = the trail's colour from head to tail.
+Config.Trails = {
+	{ Id = "Default", Name = "Classic", Colors = { Color3.fromRGB(255, 255, 255), Color3.fromRGB(150, 200, 255) } },
+	{ Id = "Frost", Name = "Frost", Colors = { Color3.fromRGB(170, 240, 255), Color3.fromRGB(60, 160, 255) } },
+	{ Id = "Snow", Name = "Snowstorm", Colors = { Color3.fromRGB(255, 255, 255), Color3.fromRGB(220, 230, 255) }, Wide = true },
+	{ Id = "Ice", Name = "Glacial", Colors = { Color3.fromRGB(120, 255, 240), Color3.fromRGB(40, 120, 200) } },
+	{ Id = "Pine", Name = "Evergreen", Colors = { Color3.fromRGB(120, 255, 140), Color3.fromRGB(20, 120, 60) } },
+	{ Id = "Aurora", Name = "Aurora", Colors = { Color3.fromRGB(90, 255, 170), Color3.fromRGB(120, 140, 255), Color3.fromRGB(220, 100, 255) } },
+	{ Id = "Glacier", Name = "Crystal", Colors = { Color3.fromRGB(255, 255, 255), Color3.fromRGB(150, 220, 255), Color3.fromRGB(255, 255, 255) }, Wide = true },
+	{ Id = "Yeti", Name = "Yeti Fur", Colors = { Color3.fromRGB(240, 240, 255), Color3.fromRGB(140, 150, 190) }, Wide = true },
+	{ Id = "Gold", Name = "Golden", Colors = { Color3.fromRGB(255, 240, 150), Color3.fromRGB(255, 170, 30) }, Glow = true },
+}
+
+function Config.trail(id: string?): any
+	for _, t in Config.Trails do
+		if t.Id == id then
+			return t
+		end
+	end
+	return Config.Trails[1]
+end
 
 function Config.zoneAt(distance: number): (number, any)
 	local index = 1

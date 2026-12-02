@@ -499,6 +499,8 @@ function RunUI.start()
 						recordTag.Visible = true
 						distLabel.TextColor3 = C(255, 222, 70)
 						popIn(recordTag)
+						RunUI.popText("NEW BEST!", C(255, 222, 70), 0.5, 0.36, 80)
+						RunUI.play("Record", 0.4)
 					end
 				else
 					progressFill.Size = UDim2.new(0, 0, 1, -10)
@@ -622,7 +624,18 @@ function RunUI.start()
 		rAirL.Text = string.format("Air time  %.1fs", r.airTime or 0)
 		rAirCoins.Text = "+" .. (r.airCoins or 0)
 		rPickCoins.Text = "+" .. (r.pickupCoins or 0)
-		rTotal.Text = "+" .. r.coins
+		-- the total counts up (with ticks) instead of just appearing
+		task.spawn(function()
+			local steps = 24
+			for i = 1, steps do
+				rTotal.Text = "+" .. math.floor(r.coins * i / steps)
+				if i % 4 == 0 then
+					RunUI.play("Coin", 0.2)
+				end
+				task.wait(0.03)
+			end
+			rTotal.Text = "+" .. r.coins
+		end)
 		result.Visible = true
 		popIn(result)
 		task.spawn(function()
@@ -630,7 +643,10 @@ function RunUI.start()
 				if not result.Visible then
 					return
 				end
-				rFooter.Text = "Back to the top in " .. i
+				local reachedZone = (player:GetAttribute("ZoneReached") :: number?) or 1
+				local nextZone = Config.Zones[reachedZone + 1]
+				local goal = if nextZone then string.format("Next: %s in %d m", nextZone.Name, math.max(0, nextZone.From - bestDistance())) else "All zones discovered!"
+				rFooter.Text = goal .. "   -   top in " .. i
 				task.wait(1)
 			end
 		end)

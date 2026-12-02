@@ -33,6 +33,7 @@ the 1500-stud snowfield → distance + smashes → coins → upgrade Sled / Ramp
 | `src/shared/Models.luau` | part-built sleds (5 styles), snowman, presents, gold present, Christmas tree, pines, arch, flags |
 | `src/client/SledShop.luau` | SLEDS button + shop window with 3D previews |
 | `src/server/Quests.luau`, `src/client/QuestUI.luau` | daily quests (3 per UTC day), QUESTS button + window |
+| `src/client/GoalsUI.luau` | NEXT GOAL bar, MAP window, NEW ZONE DISCOVERED card |
 | `src/server/Leaderboard.luau` | global longest-flight board (OrderedDataStore `BestDistance_v1`) by the spawn |
 | `src/shared/Kit/Style.luau` | Crush It's UI kit (panels, buttons, bold text) |
 | `src/client/Juice.luau` | FOV, speed lines, launch punch, impact shake, smash bursts |
@@ -64,6 +65,15 @@ change run there.
 - Balance: upgrade levels act through a square root (`Config.effective`), so
   distance grows ~linearly: level 0 ~250 m, mid-game ~1.6 km, maxed ~5.8 km.
 - SLIDING NOW (top left) lists everyone on a run with their live distance.
+
+## Goals
+
+- The zones are the long-term goal. First time in a zone (checked by the
+  server mid-flight, distance capped like the result): +coins (250 ... 50,000)
+  and a flight trail unlock, with a NEW ZONE DISCOVERED card.
+- NEXT GOAL bar between runs, MAP window (zones, rewards, equip trails),
+  result card shows the next zone and how far it is.
+- Saved as `Progress.Zone` and `Trails` in the profile.
 
 ## Progression
 

@@ -28,6 +28,8 @@ local DEFAULTS = {
 	Upgrades = { Sled = 0, Ramp = 0, Glide = 0 },
 	Sleds = { Owned = { Wooden = true }, Equipped = "Wooden" },
 	Quests = { Day = 0, List = {} }, -- managed by Quests.luau
+	Progress = { Zone = 1 }, -- furthest zone reached (index into Config.Zones)
+	Trails = { Owned = { Default = true }, Equipped = "Default" },
 	Stats = { Runs = 0, TotalDistance = 0, Smashes = 0 },
 }
 
@@ -50,7 +52,7 @@ local function sanitize(data: any): any
 	if typeof(data.Schema) ~= "number" then
 		data.Schema = SCHEMA
 	end
-	for _, k in { "Upgrades", "Stats", "Sleds", "Quests" } do
+	for _, k in { "Upgrades", "Stats", "Sleds", "Quests", "Progress", "Trails" } do
 		if typeof(data[k]) ~= "table" then
 			data[k] = {}
 		end
@@ -74,6 +76,26 @@ local function sanitize(data: any): any
 	end
 	owned[Config.SledTypes[1].Id] = true
 	data.Sleds.Owned = owned
+	-- zone progress + trails (a reached zone always owns its trail)
+	data.Progress.Zone = math.clamp(count(data.Progress.Zone), 1, #Config.Zones)
+	local trails = { Default = true }
+	if typeof(data.Trails.Owned) == "table" then
+		for id, v in data.Trails.Owned do
+			if v == true and Config.trail(id).Id == id then
+				trails[id] = true
+			end
+		end
+	end
+	for i = 2, data.Progress.Zone do
+		local t = Config.Zones[i].Trail
+		if t then
+			trails[t] = true
+		end
+	end
+	data.Trails.Owned = trails
+	if typeof(data.Trails.Equipped) ~= "string" or not trails[data.Trails.Equipped] then
+		data.Trails.Equipped = "Default"
+	end
 	-- quests: any malformed entry -> drop the whole day's list (Quests.luau re-rolls it)
 	local okQuests = typeof(data.Quests.Day) == "number" and typeof(data.Quests.List) == "table"
 	if okQuests then
@@ -140,6 +162,15 @@ local function mirror(player: Player, data: any)
 	end
 	player:SetAttribute("OwnedSleds", table.concat(owned, ","))
 	player:SetAttribute("Sled", data.Sleds.Equipped)
+	local ownedTrails = {}
+	for _, t in Config.Trails do
+		if data.Trails.Owned[t.Id] then
+			table.insert(ownedTrails, t.Id)
+		end
+	end
+	player:SetAttribute("OwnedTrails", table.concat(ownedTrails, ","))
+	player:SetAttribute("Trail", data.Trails.Equipped)
+	player:SetAttribute("ZoneReached", data.Progress.Zone)
 end
 
 function Upgrades.isLoaded(player: Player): boolean
@@ -183,6 +214,44 @@ end
 function Upgrades.level(player: Player, name: string): number
 	local data = DataService.get(player)
 	return if data then data.Upgrades[name] or 0 else 0
+end
+
+-- First time a player reaches zone `index` (and any skipped before it): pay the
+-- zone reward, unlock its trail, tell the client. Called by RunService mid-flight.
+function Upgrades.reachZone(player: Player, index: number)
+	local data = DataService.get(player)
+	if not data or index <= data.Progress.Zone then
+		return
+	end
+	for i = data.Progress.Zone + 1, math.min(index, #Config.Zones) do
+		local z = Config.Zones[i]
+		data.Coins += z.Reward or 0
+		local trailName = nil
+		if z.Trail then
+			data.Trails.Owned[z.Trail] = true
+			trailName = Config.trail(z.Trail).Name
+		end
+		data.Progress.Zone = i
+		Net.event("ZoneReached"):FireClient(player, { index = i, name = z.Name, coins = z.Reward or 0, trail = trailName })
+	end
+	mirror(player, data)
+end
+
+function Upgrades.equippedTrail(player: Player): string
+	local data = DataService.get(player)
+	return if data then data.Trails.Equipped else "Default"
+end
+
+local function onTrail(player: Player, id: unknown)
+	if typeof(id) ~= "string" then
+		return
+	end
+	local data = DataService.get(player)
+	if not data or not data.Trails.Owned[id] then
+		return
+	end
+	data.Trails.Equipped = id
+	mirror(player, data)
 end
 
 function Upgrades.equippedSled(player: Player): string
@@ -275,6 +344,7 @@ function Upgrades.start()
 	end)
 	Net.event("Buy").OnServerEvent:Connect(onBuy)
 	Net.event("SledShop").OnServerEvent:Connect(onSledShop)
+	Net.event("Trail").OnServerEvent:Connect(onTrail)
 end
 
 return Upgrades
