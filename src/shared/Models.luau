@@ -54,6 +54,11 @@ function Models.asset(name: string?): Model?
 	return nil
 end
 
+function Models.hasAsset(name: string): boolean
+	local folder = game:GetService("ReplicatedStorage"):FindFirstChild("Assets")
+	return folder ~= nil and folder:FindFirstChild(name) ~= nil
+end
+
 -- Set the same properties on every part of a model.
 local function eachPart(m: Instance, props: PartProps)
 	for _, d in m:GetDescendants() do
@@ -406,7 +411,7 @@ local function rockParts(parent: Instance, base: Vector3, size: number, rng: Ran
 end
 
 -- Ice crystal cluster (glowing pale blue shards).
-function Models.iceCrystals(parent: Instance, base: Vector3, size: number, rng: Random)
+local function iceCrystalParts(parent: Instance, base: Vector3, size: number, rng: Random)
 	local m = Instance.new("Model")
 	m.Name = "IceCrystals"
 	for _ = 1, 4 do
@@ -564,6 +569,48 @@ function Models.igloo(parent: Instance, base: Vector3, size: number, facing: Vec
 	local f = Vector3.new(facing.X, 0, facing.Z)
 	mesh:PivotTo(CFrame.lookAt(base, base + (if f.Magnitude > 0 then f.Unit else Vector3.xAxis))) -- door (front, -Z) faces `facing`
 	mesh.Parent = parent
+end
+
+-- Turn (radians) that brings each decoration mesh's front to -Z, so `facing` below
+-- can point it anywhere.
+local FRONT_YAW: { [string]: number } = {
+	-- the Studio-generated decorations all face +Z
+	Yeti = math.pi,
+	Santa_Workshop = math.pi,
+	Penguin = math.pi,
+	Reindeer = math.pi,
+	Ski_Lodge = math.pi,
+	Fishing_Hut = math.pi,
+	Candy_Cane = math.pi,
+	Ice_Crystals = math.pi,
+}
+
+-- Place a decoration mesh from ReplicatedStorage.Assets. Decorations have no part-built
+-- version: if the asset is missing they are simply left out (returns nil).
+-- `height` is the wanted height in studs, `facing` the direction its front should look.
+function Models.prop(parent: Instance, name: string, base: Vector3, height: number, facing: Vector3?, solid: boolean?): Model?
+	local mesh = Models.asset(name)
+	if not mesh then
+		return nil
+	end
+	local _, size = mesh:GetBoundingBox()
+	if size.Y > 0 then
+		scaleBy(mesh, height / size.Y)
+	end
+	eachPart(mesh, { Anchored = true, CanCollide = solid == true, CanTouch = false, CanQuery = solid == true })
+	local f = facing and Vector3.new(facing.X, 0, facing.Z)
+	local look = if f and f.Magnitude > 0 then CFrame.lookAt(base, base + f.Unit) else CFrame.new(base)
+	mesh:PivotTo(look * CFrame.Angles(0, FRONT_YAW[name] or 0, 0))
+	mesh.Parent = parent
+	return mesh
+end
+
+-- Ice crystal cluster: the mesh if there is one, otherwise glowing blocks.
+function Models.iceCrystals(parent: Instance, base: Vector3, size: number, rng: Random)
+	local yaw = rng:NextNumber(0, math.pi * 2)
+	if not Models.prop(parent, "Ice_Crystals", base, size * 1.4, Vector3.new(math.cos(yaw), 0, math.sin(yaw))) then
+		iceCrystalParts(parent, base, size, rng)
+	end
 end
 
 function Models.iceArch(parent: Instance, center: Vector3, radius: number)

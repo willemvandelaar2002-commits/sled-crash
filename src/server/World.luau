@@ -143,6 +143,20 @@ local function buildTrack()
 		CanTouch = false,
 	})
 
+	-- Ski lodge on a deck behind the start platform (only when the mesh is in the place).
+	if Models.hasAsset("Ski_Lodge") then
+		local deckEnd = platStart - Vector3.new(34, 0, 0)
+		slab("LodgeDeck", deckEnd, platStart, W.SlopeWidth, THICK, 0, 0, 0, SNOW)
+		part({
+			Name = "Cliff",
+			Size = Vector3.new(34, top.Y - THICK, W.SlopeWidth),
+			Position = Vector3.new(platStart.X - 17, (top.Y - THICK) / 2, 0),
+			Material = Enum.Material.Glacier,
+			Color = ROCK,
+		})
+		Models.prop(map, "Ski_Lodge", deckEnd + Vector3.new(15, 0, 0), 20, Vector3.xAxis, true)
+	end
+
 	-- Spawn on the platform.
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "Spawn"
@@ -376,6 +390,19 @@ local function buildZones()
 		Models.iceCrystals(zones, Vector3.new(rng:NextNumber(a, b), 0, side() * rng:NextNumber(60, 120)), rng:NextNumber(3, 6), rng)
 	end
 	-- Igloo Village: igloos on both sides, doors facing the run
+	-- ...plus ice-fishing huts and little groups of penguins on the shores
+	for _ = 1, 8 do
+		local sgn = side()
+		Models.prop(zones, "Fishing_Hut", Vector3.new(rng:NextNumber(a, b), 0, sgn * rng:NextNumber(62, 110)), rng:NextNumber(8, 10), Vector3.new(0, 0, -sgn), true)
+	end
+	for _ = 1, 12 do
+		local sgn = side()
+		local c = Vector3.new(rng:NextNumber(a, b), 0, sgn * rng:NextNumber(58, 95))
+		for _ = 1, rng:NextInteger(2, 5) do
+			local pos = c + Vector3.new(rng:NextNumber(-5, 5), 0, rng:NextNumber(-5, 5))
+			Models.prop(zones, "Penguin", pos, rng:NextNumber(3, 4), Vector3.new(rng:NextNumber(-0.5, 0.5), 0, -sgn))
+		end
+	end
 	a, b = zoneRange("Igloo Village")
 	local x = a + 40
 	while x < b - 20 do
@@ -428,6 +455,15 @@ local function buildZones()
 	for _ = 1, 30 do
 		Models.iceCrystals(zones, Vector3.new(rng:NextNumber(a, b), 0, side() * rng:NextNumber(60, 170)), rng:NextNumber(4, 8), rng)
 	end
+	-- reindeer herds grazing out on the plains
+	for _ = 1, 8 do
+		local sgn = side()
+		local c = Vector3.new(rng:NextNumber(a, b), 0, sgn * rng:NextNumber(70, 150))
+		local dir = Vector3.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-1, 1))
+		for _ = 1, rng:NextInteger(2, 4) do
+			Models.prop(zones, "Reindeer", c + Vector3.new(rng:NextNumber(-9, 9), 0, rng:NextNumber(-9, 9)), rng:NextNumber(6, 7.5), dir + Vector3.new(rng:NextNumber(-0.4, 0.4), 0, rng:NextNumber(-0.4, 0.4)))
+		end
+	end
 	-- Glacier Peaks: huge glacier walls and big crystals
 	a, b = zoneRange("Glacier Peaks")
 	x = a
@@ -458,6 +494,11 @@ local function buildZones()
 		local sgn = side()
 		Models.igloo(zones, Vector3.new(rng:NextNumber(a, b), 0, sgn * rng:NextNumber(70, 140)), rng:NextNumber(16, 24), Vector3.new(0, 0, -sgn))
 	end
+	-- the yetis themselves: two giants watching the run
+	for i, sgn in { -1, 1 } do
+		local x = a + (b - a) * (if i == 1 then 0.3 else 0.7)
+		Models.prop(zones, "Yeti", Vector3.new(x, 0, sgn * 165), 48, Vector3.new(-0.4, 0, -sgn), true)
+	end
 	-- North Pole: candy-cane poles along the run and the big striped pole near the end
 	a, b = zoneRange("North Pole")
 	local function stripedPole(base: Vector3, height: number, radius: number)
@@ -471,11 +512,21 @@ local function buildZones()
 	x = a + 50
 	while x < b do
 		for _, sgn in { -1, 1 } do
-			stripedPole(Vector3.new(x, 0, sgn * 70), 14, 0.8)
+			local base = Vector3.new(x, 0, sgn * 70)
+			if not Models.prop(zones, "Candy_Cane", base, 16, Vector3.new(0, 0, -sgn)) then
+				stripedPole(base, 14, 0.8)
+			end
 		end
 		x += 120
 	end
 	stripedPole(Vector3.new(b - 600, 0, -110), 80, 4)
+	-- Santa's workshop across from the big pole, with his reindeer out front
+	local shop = Vector3.new(b - 600, 0, 140)
+	if Models.prop(zones, "Santa_Workshop", shop, 34, -Vector3.zAxis, true) then
+		for i = 1, 4 do
+			Models.prop(zones, "Reindeer", shop + Vector3.new(-40 + i * 12, 0, -40), 7, -Vector3.xAxis)
+		end
+	end
 
 	-- rocks scattered along the whole field edge
 	for _ = 1, 70 do
