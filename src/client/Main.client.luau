@@ -2,9 +2,11 @@
 -- Sled Crash client entry point.
 
 require(script.Parent.SledClient).start()
+require(script.Parent.Pickups).start()
 require(script.Parent.RunUI).start()
 require(script.Parent.UpgradeUI).start()
 require(script.Parent.SledShop).start()
 require(script.Parent.QuestUI).start()
+require(script.Parent.SlidingNow).start()
 require(script.Parent.Ambience).start()
 require(script.Parent.Juice).start()

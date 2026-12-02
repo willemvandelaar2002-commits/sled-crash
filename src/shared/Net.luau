@@ -8,7 +8,10 @@
 --   SledShop   client -> server : ("Buy" | "Equip", sledId)
 --   Quests     client -> server : ("Claim", index)
 --   QuestState server -> client : { list = { {text, goal, progress, reward, claimed} }, resetAt }
---   Smashed    server -> client : { kind, coins, zone, position } — you smashed something (pop-up + sound)
+--   Smashed    server -> client : { kind, coins, zone, position }
+--   Pickup     server -> client : coinIndex (a slope coin you took; paid at run end)
+--   AirTime    server -> client : { seconds, coins }
+--   Bone       server -> client : { name, coins } — you smashed something (pop-up + sound)
 --
 -- Steering has no remote: the client owns its character + sled physics, so it
 -- steers locally (Roblox: movers added by the server to a player's character
@@ -18,7 +21,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local NAMES = { "Go", "Buy", "RunResult", "Notice", "Smashed", "SledShop", "Quests", "QuestState" }
+local NAMES = { "Go", "Buy", "RunResult", "Notice", "Smashed", "SledShop", "Quests", "QuestState", "Pickup", "AirTime", "Bone" }
 
 local folder: Instance
 if RunService:IsServer() then

@@ -289,8 +289,71 @@ function Models.flag(parent: Instance, base: Vector3, color: Color3)
 	part(parent, Enum.PartType.Block, Vector3.new(2.4, 1.6, 0.12), CFrame.new(base + Vector3.new(-1.2, 5.1, 0)) * CFrame.Angles(0, 0, 0), color, { CanQuery = false })
 end
 
--- START arch across the platform.
-function Models.startArch(parent: Instance, center: Vector3, width: number, title: string)
+-- Igloo: a half-buried snow dome with an entrance tunnel facing `facing`.
+function Models.igloo(parent: Instance, base: Vector3, size: number, facing: Vector3)
+	local m = Instance.new("Model")
+	m.Name = "Igloo"
+	local snow = { Material = Enum.Material.Snow, CanCollide = true }
+	part(m, Enum.PartType.Ball, Vector3.one * size, CFrame.new(base), C(245, 250, 255), snow)
+	local dir = Vector3.new(facing.X, 0, facing.Z).Unit
+	local t = base + dir * (size * 0.48) + Vector3.new(0, size * 0.14, 0)
+	part(m, Enum.PartType.Cylinder, Vector3.new(size * 0.35, size * 0.36, size * 0.36), CFrame.lookAt(t, t + dir) * CFrame.Angles(0, math.pi / 2, 0), C(235, 242, 252), snow)
+	part(m, Enum.PartType.Cylinder, Vector3.new(0.2, size * 0.26, size * 0.26), CFrame.lookAt(t + dir * (size * 0.18), t + dir * 2) * CFrame.Angles(0, math.pi / 2, 0), C(40, 50, 70))
+	-- block lines (the ice bricks)
+	for i = 1, 3 do
+		local r = size / 2
+		local y = r * (i / 4)
+		local ringR = math.sqrt(r * r - y * y)
+		part(m, Enum.PartType.Cylinder, Vector3.new(0.15, ringR * 2 + 0.1, ringR * 2 + 0.1), CFrame.new(base + Vector3.new(0, y, 0)) * CFrame.Angles(0, 0, math.pi / 2), C(200, 220, 245))
+	end
+	m.Parent = parent
+end
+
+-- A snow-capped boulder made of a few rotated blocks.
+function Models.rock(parent: Instance, base: Vector3, size: number, rng: Random)
+	local m = Instance.new("Model")
+	m.Name = "Rock"
+	local grey = C(120, 130, 145):Lerp(C(150, 160, 175), rng:NextNumber())
+	for _ = 1, 3 do
+		local s = size * rng:NextNumber(0.6, 1)
+		local off = Vector3.new(rng:NextNumber(-0.3, 0.3), rng:NextNumber(0, 0.25), rng:NextNumber(-0.3, 0.3)) * size
+		part(m, Enum.PartType.Block, Vector3.new(s, s * 0.7, s * 0.85), CFrame.new(base + off + Vector3.new(0, s * 0.25, 0)) * CFrame.Angles(rng:NextNumber(-0.4, 0.4), rng:NextNumber(0, 6.28), rng:NextNumber(-0.4, 0.4)), grey, { Material = Enum.Material.Slate, CanCollide = true })
+	end
+	part(m, Enum.PartType.Block, Vector3.new(size * 0.8, size * 0.18, size * 0.7), CFrame.new(base + Vector3.new(0, size * 0.62, 0)) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0.1), C(245, 250, 255), { Material = Enum.Material.Snow })
+	m.Parent = parent
+end
+
+-- Ice crystal cluster (glowing pale blue shards).
+function Models.iceCrystals(parent: Instance, base: Vector3, size: number, rng: Random)
+	local m = Instance.new("Model")
+	m.Name = "IceCrystals"
+	for _ = 1, 4 do
+		local h = size * rng:NextNumber(0.6, 1.4)
+		local w = size * 0.25
+		local cf = CFrame.new(base + Vector3.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-1, 1)) * size * 0.3)
+			* CFrame.Angles(rng:NextNumber(-0.35, 0.35), rng:NextNumber(0, 6.28), rng:NextNumber(-0.35, 0.35))
+			* CFrame.new(0, h / 2, 0)
+		part(m, Enum.PartType.Block, Vector3.new(w, h, w), cf, C(170, 225, 255), { Material = Enum.Material.Glass, Transparency = 0.25, Reflectance = 0.2 })
+		part(m, "Wedge", Vector3.new(w, w * 1.2, w), cf * CFrame.new(0, h / 2 + w * 0.6, 0), C(200, 240, 255), { Material = Enum.Material.Neon, Transparency = 0.3 })
+	end
+	m.Parent = parent
+end
+
+-- Big ice arch over the run (a ring of blocks).
+function Models.iceArch(parent: Instance, center: Vector3, radius: number)
+	local m = Instance.new("Model")
+	m.Name = "IceArch"
+	local n = 14
+	for i = 0, n do
+		local a = math.pi * i / n
+		local p = center + Vector3.new(0, math.sin(a) * radius, math.cos(a) * radius)
+		part(m, Enum.PartType.Block, Vector3.new(6, 7, radius * math.pi / n + 1.5), CFrame.new(p) * CFrame.Angles(-(a + math.pi / 2), 0, 0), C(150, 210, 250), { Material = Enum.Material.Glacier })
+	end
+	m.Parent = parent
+end
+
+-- START arch across the platform (also the zone gates; solid = posts collide).
+function Models.startArch(parent: Instance, center: Vector3, width: number, title: string, solid: boolean?)
 	local m = Instance.new("Model")
 	m.Name = "StartArch"
 	local height = 16
@@ -298,7 +361,7 @@ function Models.startArch(parent: Instance, center: Vector3, width: number, titl
 		local z = side * (width / 2 + 1)
 		for i = 0, 7 do
 			local c = if i % 2 == 0 then C(230, 45, 55) else C(250, 250, 255)
-			part(m, Enum.PartType.Block, Vector3.new(1.6, height / 8, 1.6), CFrame.new(center + Vector3.new(0, (i + 0.5) * height / 8, z)), c, { CanCollide = true })
+			part(m, Enum.PartType.Block, Vector3.new(1.6, height / 8, 1.6), CFrame.new(center + Vector3.new(0, (i + 0.5) * height / 8, z)), c, { CanCollide = solid ~= false })
 		end
 		part(m, Enum.PartType.Ball, Vector3.one * 2.2, CFrame.new(center + Vector3.new(0, height + 0.9, z)), C(255, 215, 60), { Material = Enum.Material.Neon })
 	end

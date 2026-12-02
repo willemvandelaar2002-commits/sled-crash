@@ -21,10 +21,14 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Track = require(ReplicatedStorage.Shared.Track)
 local Groups = require(ReplicatedStorage.Shared.Groups)
 local Ragdoll = require(ReplicatedStorage.Shared.Ragdoll)
+local Course = require(ReplicatedStorage.Shared.Course)
 
 local player = Players.LocalPlayer
 
 local SledClient = {}
+
+local boostedEvent = Instance.new("BindableEvent")
+SledClient.Boosted = boostedEvent.Event -- fired when a boost pad kicks in (Juice listens)
 
 local UserInputService = game:GetService("UserInputService")
 local StarterPlayer = game:GetService("StarterPlayer")
@@ -189,6 +193,8 @@ local function startSledding(character: Model)
 	table.insert(movers, ao)
 
 	local speed = Config.Sled.StartSpeed
+	local boost = 0 -- extra speed from boost pads, fades back to top speed
+	local lastPad: number? = nil
 	local half = Config.World.SlopeWidth / 2 - Config.Sled.EdgeMargin
 	driveConn = Engine.Heartbeat:Connect(function(dt)
 		if not sled.Parent then
@@ -197,16 +203,23 @@ local function startSledding(character: Model)
 		end
 		local top = (character:GetAttribute("TopSpeed") :: number?) or Config.Sled.BaseTopSpeed
 		speed = math.min(top, speed + Config.Sled.Accel * dt)
+		local pad = Course.padAt(root.Position)
+		if pad and pad ~= lastPad then
+			boost = math.min(top * Config.Course.BoostAmount * 2, boost + top * Config.Course.BoostAmount)
+			boostedEvent:Fire()
+		end
+		lastPad = pad
+		boost = math.max(0, boost - top * Config.Course.BoostDecay * dt)
 		local sideways = steerInput() * Config.Sled.SteerSpeed
 		local z = root.Position.Z
 		if (z > half and sideways > 0) or (z < -half and sideways < 0) then
 			sideways = 0
 		end
-		lv.PlaneVelocity = Vector2.new(speed, sideways)
+		lv.PlaneVelocity = Vector2.new(speed + boost, sideways)
 		if root.Position.X >= Track.Lip.X - 0.5 then
 			local rampLevel = (character:GetAttribute("RampLevel") :: number?) or 0
 			local sledId = character:GetAttribute("SledId") :: string?
-			launch(character, sled, Config.launchVelocity(speed, sideways, rampLevel, sledId))
+			launch(character, sled, Config.launchVelocity(speed + boost, sideways, rampLevel, sledId))
 		end
 	end)
 end

@@ -18,6 +18,7 @@ local Track = require(ReplicatedStorage.Shared.Track)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Style = require(ReplicatedStorage.Shared.Kit.Style)
+local Pickups = require(script.Parent.Pickups)
 
 local player = Players.LocalPlayer
 local C = Color3.fromRGB
@@ -297,7 +298,7 @@ function RunUI.start()
 		Name = "Flight",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 14),
-		Size = UDim2.fromOffset(460, 160),
+		Size = UDim2.fromOffset(460, 196),
 		BackgroundTransparency = 1,
 		Visible = false,
 		Parent = gui,
@@ -331,13 +332,27 @@ function RunUI.start()
 		Text = "",
 		ZIndex = 5,
 	}, 2)
+	local zoneLabel = bold(flight, {
+		Position = UDim2.fromOffset(0, 162),
+		Size = UDim2.new(1, 0, 0, 28),
+		Text = "",
+		TextColor3 = C(200, 230, 255),
+	}, 2)
+	local airLabel = bold(gui, {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -60),
+		Size = UDim2.fromOffset(360, 48),
+		Text = "",
+		TextColor3 = C(150, 230, 255),
+		Visible = false,
+	}, 3)
 
 	------------------------------------------------------------------ result card
 	local result = make("Frame", {
 		Name = "Result",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.45),
-		Size = UDim2.fromOffset(440, 330),
+		Size = UDim2.fromOffset(440, 440),
 		Visible = false,
 		Parent = gui,
 	})
@@ -359,7 +374,7 @@ function RunUI.start()
 	}, 5)
 	local rows = make("Frame", {
 		Position = UDim2.fromOffset(30, 150),
-		Size = UDim2.new(1, -60, 0, 120),
+		Size = UDim2.new(1, -60, 0, 226),
 		BackgroundTransparency = 1,
 		ZIndex = 4,
 		Parent = result,
@@ -383,9 +398,12 @@ function RunUI.start()
 		return l, r
 	end
 	local _, rDistCoins = row(0, "Distance")
-	local rSmashL, rSmashCoins = row(38, "Smashes")
-	make("Frame", { Position = UDim2.fromOffset(0, 78), Size = UDim2.new(1, 0, 0, 3), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.4, BorderSizePixel = 0, ZIndex = 5, Parent = rows })
-	local _, rTotal = row(86, "Total")
+	local rSmashL, rSmashCoins = row(36, "Smashes")
+	local rBonesL, rBonesCoins = row(72, "Bones broken")
+	local rAirL, rAirCoins = row(108, "Air time")
+	local _, rPickCoins = row(144, "Slope coins")
+	make("Frame", { Position = UDim2.fromOffset(0, 184), Size = UDim2.new(1, 0, 0, 3), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.4, BorderSizePixel = 0, ZIndex = 5, Parent = rows })
+	local _, rTotal = row(192, "Total")
 	local rFooter = bold(result, {
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -12),
@@ -425,6 +443,7 @@ function RunUI.start()
 		if state == "Idle" then
 			result.Visible = false
 		end
+		airLabel.Visible = false
 		stopLoop()
 		local char = player.Character
 		local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -440,9 +459,38 @@ function RunUI.start()
 		elseif state == "Flying" and root then
 			recordTag.Visible = false
 			distLabel.TextColor3 = Color3.new(1, 1, 1)
+			local zoneIndex = 0
+			local airSince: number? = nil
+			local rayParams = RaycastParams.new()
+			rayParams.FilterType = Enum.RaycastFilterType.Include
+			local map = workspace:FindFirstChild("Map")
+			rayParams.FilterDescendantsInstances = if map then { map } else {}
 			loop = Engine.RenderStepped:Connect(function()
 				local d = math.floor(Track.distance(root.Position))
 				distLabel.Text = d .. " m"
+				-- zone + what's next
+				local zi, zone = Config.zoneAt(d)
+				local nextZone = Config.Zones[zi + 1]
+				zoneLabel.Text = if nextZone
+					then string.format("%s   -   NEXT: %s in %d m", string.upper(zone.Name), string.upper(nextZone.Name), nextZone.From - d)
+					else string.upper(zone.Name)
+				if zi ~= zoneIndex then
+					if zoneIndex > 0 then
+						RunUI.popText(string.upper(zone.Name) .. "!", C(150, 220, 255), 0.5, 0.3, 70)
+					end
+					zoneIndex = zi
+				end
+				-- live air time (the server pays on landing)
+				local grounded = workspace:Raycast(root.Position, Vector3.new(0, -(Config.Air.GroundCheck + 2), 0), rayParams) ~= nil
+				if grounded then
+					airSince = nil
+					airLabel.Visible = false
+				else
+					airSince = airSince or os.clock()
+					local t = os.clock() - (airSince :: number)
+					airLabel.Visible = t >= Config.Air.Min
+					airLabel.Text = string.format("AIR TIME %.1fs", t)
+				end
 				if runBest > 0 then
 					local f = math.clamp(d / runBest, 0, 1)
 					progressFill.Size = UDim2.new(f, -10 * f, 1, -10)
@@ -461,6 +509,63 @@ function RunUI.start()
 	end
 	player:GetAttributeChangedSignal("RunState"):Connect(onState)
 	onState()
+
+	------------------------------------------------------------------ pop-up text
+	function RunUI.popText(text: string, color: Color3, x: number, y: number, height: number?, rotation: number?)
+		local pop = bold(gui, {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(x, y),
+			Size = UDim2.fromOffset(520, height or 56),
+			Text = text,
+			TextColor3 = color,
+			Rotation = rotation or 0,
+			ZIndex = 10,
+		}, 4)
+		popIn(pop)
+		TweenService:Create(pop, TweenInfo.new(1.1, Enum.EasingStyle.Quad), { Position = UDim2.fromScale(x, y - 0.1) }):Play()
+		task.delay(1.1, function()
+			pop:Destroy()
+		end)
+	end
+
+	-- slope coins: one running "+N" that resets after a short pause
+	local coinSum, coinShown, lastCoinSound = 0, 0, 0
+	local coinPop = bold(gui, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.62),
+		Size = UDim2.fromOffset(260, 44),
+		Text = "",
+		TextColor3 = C(255, 222, 70),
+		Visible = false,
+		ZIndex = 10,
+	}, 3)
+	Pickups.Collected:Connect(function()
+		coinSum += Config.Course.CoinValue
+		coinShown += 1
+		local id = coinShown
+		coinPop.Text = "+" .. coinSum
+		coinPop.Visible = true
+		popIn(coinPop)
+		if os.clock() - lastCoinSound > 0.07 then
+			lastCoinSound = os.clock()
+			RunUI.play("Coin", 0.25)
+		end
+		task.delay(1, function()
+			if coinShown == id then
+				coinPop.Visible = false
+				coinSum = 0
+			end
+		end)
+	end)
+
+	Net.event("AirTime").OnClientEvent:Connect(function(a: any)
+		RunUI.popText(string.format("AIR TIME %.1fs  +%d", a.seconds, a.coins), C(150, 230, 255), 0.5, 0.7, 50)
+	end)
+
+	Net.event("Bone").OnClientEvent:Connect(function(b: any)
+		RunUI.popText(string.format("CRACK! %s  +%d", string.upper(b.name), b.coins), C(255, 110, 110), 0.5 + (math.random() - 0.5) * 0.25, 0.5 + (math.random() - 0.5) * 0.1, 60, (math.random() - 0.5) * 14)
+		RunUI.play("Land", 0.6)
+	end)
 
 	------------------------------------------------------------------ smash pop-ups
 	local SMASH_COLORS = { Snowman = C(220, 240, 255), Present = C(255, 120, 170), Tree = C(120, 230, 110), GoldPresent = C(255, 215, 60) }
@@ -512,6 +617,11 @@ function RunUI.start()
 		rDistCoins.Text = "+" .. (r.distanceCoins or r.distance)
 		rSmashL.Text = string.format("Smashes  x%d", r.smashes)
 		rSmashCoins.Text = "+" .. (r.smashCoins or 0)
+		rBonesL.Text = string.format("Bones broken  x%d", if r.bones then #r.bones else 0)
+		rBonesCoins.Text = "+" .. (r.boneCoins or 0)
+		rAirL.Text = string.format("Air time  %.1fs", r.airTime or 0)
+		rAirCoins.Text = "+" .. (r.airCoins or 0)
+		rPickCoins.Text = "+" .. (r.pickupCoins or 0)
 		rTotal.Text = "+" .. r.coins
 		result.Visible = true
 		popIn(result)

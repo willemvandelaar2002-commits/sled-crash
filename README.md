@@ -48,6 +48,18 @@ and `Buy`. A player's character (and the sled welded to it) is simulated by
 that player's client, so the sled's movers, steering and the ragdoll state
 change run there.
 
+## A run
+
+- Slope: coin trails to steer into (`Config.Course`, positions in
+  `shared/Course.luau`, drawn per player by `client/Pickups.luau`, paid by the
+  server from your path) and boost pads (+30% speed, fading).
+- Flight: air-time coins (server raycasts under the body), bone breaks on hard
+  impacts (server measures velocity from position windows; 1-4 bones per hit,
+  trees break one), smashes.
+- Field zones (`Config.Zones`): Snowfield, Frozen Lake (ice, very low friction:
+  you slide far), Igloo Village, Ice Canyon. HUD shows the zone and "NEXT".
+- SLIDING NOW (top left) lists everyone on a run with their live distance.
+
 ## Progression
 
 - Upgrades (coins, x1.6 price per level): Faster Sled (+8% speed), Bigger Ramp
