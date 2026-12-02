@@ -46,7 +46,9 @@ type Run = {
 	airCoins: number,
 	bones: { string },
 	boneCoins: number,
-	lastVel: number,
+	winStart: number,
+	winPos: Vector3?,
+	winVel: Vector3?,
 	lastBone: number,
 	lastDistPush: number,
 	sledLevel: number,
@@ -235,7 +237,9 @@ local function onGo(player: Player)
 		airCoins = 0,
 		bones = {},
 		boneCoins = 0,
-		lastVel = 0,
+		winStart = 0,
+		winPos = nil,
+		winVel = nil,
 		lastBone = 0,
 		lastDistPush = 0,
 		sledLevel = sledLevel,
@@ -267,6 +271,25 @@ local function segmentDistance(a: Vector3, b: Vector3, c: Vector3): number
 	return (a + ab * t - c).Magnitude
 end
 
+-- Break `count` random bones not yet broken this run (pays at run end).
+local function breakBones(player: Player, run: Run, count: number)
+	for _ = 1, count do
+		local left = {}
+		for _, b in Config.Bones.List do
+			if not table.find(run.bones, b.Name) then
+				table.insert(left, b)
+			end
+		end
+		if #left == 0 then
+			return
+		end
+		local b = left[math.random(1, #left)]
+		table.insert(run.bones, b.Name)
+		run.boneCoins += b.Coins
+		Net.event("Bone"):FireClient(player, { name = b.Name, coins = b.Coins })
+	end
+end
+
 local groundParams = RaycastParams.new()
 groundParams.FilterType = Enum.RaycastFilterType.Include
 
@@ -289,26 +312,24 @@ local function airAndBones(player: Player, run: Run, pos: Vector3, now: number)
 			Net.event("AirTime"):FireClient(player, { seconds = dur, coins = coins })
 		end
 	end
-	local vel = run.root.AssemblyLinearVelocity.Magnitude
-	local drop = run.lastVel - vel
-	run.lastVel = vel
-	if drop > Config.Bones.ImpactSpeedDrop and now - run.lastBone > Config.Bones.Cooldown and now - run.launchedAt > 0.3 then
-		local near = hit or Workspace:Raycast(pos, Vector3.new(0, -8, 0), groundParams)
-		if near then
-			run.lastBone = now
-			local left = {}
-			for _, b in Config.Bones.List do
-				if not table.find(run.bones, b.Name) then
-					table.insert(left, b)
+	-- Velocity from position over short windows (the server's copy of a
+	-- client-owned body's velocity misses the sharp landing spike).
+	local B = Config.Bones
+	if not run.winPos then
+		run.winPos, run.winStart = pos, now
+	elseif now - run.winStart >= B.Window then
+		local v = (pos - (run.winPos :: Vector3)) / (now - run.winStart)
+		if run.winVel then
+			local change = (v - (run.winVel :: Vector3)).Magnitude
+			if change >= B.ImpactDelta and now - run.lastBone > B.Cooldown and now - run.launchedAt > 0.3 then
+				local near = hit or Workspace:Raycast(pos, Vector3.new(0, -8, 0), groundParams)
+				if near then
+					run.lastBone = now
+					breakBones(player, run, math.clamp(math.floor(change / B.PerBone), 1, B.MaxPerImpact))
 				end
 			end
-			if #left > 0 then
-				local b = left[math.random(1, #left)]
-				table.insert(run.bones, b.Name)
-				run.boneCoins += b.Coins
-				Net.event("Bone"):FireClient(player, { name = b.Name, coins = b.Coins })
-			end
 		end
+		run.winVel, run.winPos, run.winStart = v, pos, now
 	end
 end
 
@@ -354,6 +375,9 @@ local function step(dt: number)
 				run.smashes += 1
 				run.kinds[h.kind] = (run.kinds[h.kind] or 0) + 1
 				Net.event("Smashed"):FireClient(player, h)
+				if h.kind == "Tree" then
+					breakBones(player, run, 1) -- trees hurt
+				end
 			end
 
 			-- Stopped? Use position change (replicated positions arrive in bursts, so

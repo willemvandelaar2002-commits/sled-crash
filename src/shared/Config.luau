@@ -88,9 +88,15 @@ Config.Air = {
 	GroundCheck = 4, -- studs below the body that still count as "on the ground"
 }
 
--- Bone breaks: a hard impact breaks a random bone you haven't broken this run.
+-- Bone breaks: a hard impact breaks random bones you haven't broken this run.
+-- The server measures velocity from the body's position over short windows;
+-- a velocity change of ImpactDelta+ studs/s near the ground is an impact, and
+-- breaks one bone per PerBone of change (max MaxPerImpact). Hitting a tree breaks one too.
 Config.Bones = {
-	ImpactSpeedDrop = 45, -- speed lost in one step (studs/s) that counts as a hard impact
+	ImpactDelta = 55,
+	PerBone = 45,
+	MaxPerImpact = 4,
+	Window = 0.1,
 	Cooldown = 0.3,
 	List = {
 		{ Name = "Skull", Coins = 40 },
